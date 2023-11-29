@@ -77,17 +77,11 @@ type AstNode struct {
 
 var ast *AstNode
 
-func addnode(root *AstNode, t *Token) {
+func ast_expr(root *AstNode, t *Token) {
 	rp := precedence[root.token.ttype]
 	tp := precedence[t.ttype]
-	if t.ttype == TOKEN_TYPE_LP {
-		ast.lp = true
-	}
-	if t.ttype == TOKEN_TYPE_RP {
-		ast.lp = false
-	}
 	if tp >= rp {
-		if ast.st != nil && tp > rp {
+		if ast.st != nil {
 			ast.st.right = &AstNode{
 				token: t,
 				left: root,
@@ -105,16 +99,28 @@ func addnode(root *AstNode, t *Token) {
 			ast = node
 		}
 	} else {
-		if root.right == nil {
-			root.right = &AstNode{
+		if ast.st != nil {
+			ast.st = nil
+		}
+		if root.left == nil {
+			root.left = &AstNode{
 				token: t,
 				left: nil,
 				right: nil,
 				st: nil,
 			}
 		} else {
-			ast.st = root
-			addnode(root.right, t)
+			if root.right == nil {
+				root.right = &AstNode{
+					token: t,
+					left: nil,
+					right: nil,
+					st: nil,
+				}
+			} else {
+				ast.st = root
+				ast_expr(root.right, t)
+			}
 		}
 	}
 }
@@ -223,8 +229,11 @@ func parse(tokens *Token) (*AstNode, error) {
 				right: nil,
 				st: nil,
 			}
+			if token.ttype == TOKEN_TYPE_LP {
+				ast.lp = true
+			}
 		} else {
-			addnode(ast, token)
+			ast_expr(ast, token)
 		}
 		ast.print(0)
 		fmt.Println("==============")
