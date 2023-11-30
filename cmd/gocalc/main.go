@@ -135,11 +135,8 @@ func (ast *AstNode) push(n *AstNode) {
 	if ast.lp == nil {
 		ast.lp = n
 	} else {
-		if ast.lp.next != nil {
-			ast.lp.push(n)
-		} else {
-			ast.lp.next = n
-		}
+		n.next = ast.lp
+		ast.lp = n
 	}
 }
 
@@ -199,21 +196,34 @@ func ast_expr(root *AstNode, t *Token) {
 	rp := precedence[root.token.ttype]
 	tp := precedence[t.ttype]
 	lp := false
+	if root == ast.expr && ast.expr.lp != root && ast.expr.lp != nil && ast.expr.inlp {
+		ast_expr(ast.expr.lp, t)
+		return
+	}
 	if root.token.ttype == TOKEN_TYPE_LP {
 		if root.right == nil {
 			lp = true
 			ast.expr.inlp = true
 			ast.expr.st = nil
 			if t.ttype == TOKEN_TYPE_RP {
-				if ast.expr.pop() == nil {
-					ast.expr.inlp = false
-				}
-				root.right = &AstNode{
-					token: t,
-					left: nil,
-					right: nil,
-					st: nil,
-					next: nil,
+				top := ast.expr.pop()
+				ast.expr.inlp = false
+				if top == nil {
+					root.right = &AstNode{
+						token: t,
+						left: nil,
+						right: nil,
+						st: nil,
+						next: nil,
+					}
+				} else {
+					top.right = &AstNode{
+						token: t,
+						left: nil,
+						right: nil,
+						st: nil,
+						next: nil,
+					}
 				}
 			} else {
 				if root.left == nil {
@@ -224,6 +234,9 @@ func ast_expr(root *AstNode, t *Token) {
 						st: nil,
 						next: nil,
 					}
+					if t.ttype == TOKEN_TYPE_LP {
+						ast.expr.push(root.left)
+					}
 				} else {
 					ast.expr.st = root
 					ast.expr.dir = 1
@@ -233,10 +246,6 @@ func ast_expr(root *AstNode, t *Token) {
 		}
 	}
 	if lp { return }
-	if root == ast.expr && ast.expr.lp != nil && ast.expr.inlp {
-		ast_expr(ast.expr.lp, t)
-		return
-	}
 	if tp >= rp {
 		var tmp *AstNode
 
@@ -539,6 +548,9 @@ func parse(tokens *Token) (*AstNode, error) {
 					st: nil,
 					next: nil,
 					lp: nil,
+				}
+				if token.ttype == TOKEN_TYPE_LP {
+					ast.expr.push(ast.expr)
 				}
 			} else {
 				ast_expr(ast.expr, token)
