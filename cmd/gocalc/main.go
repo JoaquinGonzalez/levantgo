@@ -561,13 +561,25 @@ func main() {
 		fmt.Fprintf(os.Stderr, "Error: invalid usage\n")
 		os.Exit(1)
 	}
-	expr := os.Args[1]
-	tokens, err = lex(expr)
+	f, err := os.Open(os.Args[1])
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	ast, err := parse(tokens)
+	defer f.Close()
+	program, err := io.ReadAll(f)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err.Error())
+		os.Exit(1)
+	}
+	//input := os.Args[1]
+	input := string(program)
+	tokens, err = lex(input)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err.Error())
+		os.Exit(1)
+	}
+	expr, err := parse(tokens)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
