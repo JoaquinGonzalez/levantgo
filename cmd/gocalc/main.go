@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 )
@@ -19,11 +20,14 @@ const (
 	TOKEN_TYPE_IDN    = iota
 	TOKEN_TYPE_EQUAL  = iota
 	TOKEN_TYPE_SC     = iota
+	TOKEN_TYPE_COMMA  = iota
+	TOKEN_TYPE_FN     = iota
 )
 
 var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_NUMBER: 0,
 	TOKEN_TYPE_IDN:    0,
+	TOKEN_TYPE_FN:     0,
 	TOKEN_TYPE_LP:     1,
 	TOKEN_TYPE_RP:     1,
 	TOKEN_TYPE_TIMES:  2,
@@ -32,10 +36,17 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_MINUS:  3,
 }
 
+type FVal struct {
+	idn    string
+	params *AstNode
+	next   *FVal
+}
+
 type Token struct {
 	ttype int
-	val string
-	next *Token
+	val   string
+	fval  *FVal
+	next  *Token
 }
 
 func (t *Token) add(a *Token) {
@@ -112,6 +123,14 @@ type AstNode struct {
 	dir    int
 }
 
+func (ast *AstNode) add(n *AstNode) {
+	if ast.next != nil {
+		ast.next.add(n)
+	} else {
+		ast.next = n
+	}
+}
+
 func (ast *AstNode) push(n *AstNode) {
 	if ast.lp == nil {
 		ast.lp = n
@@ -136,9 +155,42 @@ func (ast *AstNode) pop() *AstNode {
 	}
 }
 
+type AstFnCall func(params []float64) (float64, error)
+
+type AstFunc struct {
+	idn string
+	call AstFnCall
+	next *AstFunc
+}
+
+func (fn *AstFunc) find(idn string) (AstFnCall, bool) {
+	if fn.idn == idn {
+		return fn.call, true
+	} else {
+		if fn.next != nil {
+			return fn.next.find(idn)
+		} else {
+			return nil, false
+		}
+	}
+}
+
+func (fn *AstFunc) add(idn string, call AstFnCall) {
+	if fn.next != nil {
+		fn.next.add(idn, call)
+	} else {
+		fn.next = &AstFunc{
+			idn: idn,
+			call: call,
+			next: nil,
+		}
+	}
+}
+
 type Ast struct {
 	expr *AstNode
 	decls *AstDecl
+	funcs *AstFunc
 }
 
 var ast *Ast
@@ -356,18 +408,38 @@ func eval(expr *AstNode) (float64, error) {
 			return eval(expr)
 		}
 		return 0, errors.New("Error: undefined variable")
+	case TOKEN_TYPE_FN:
+		if ast.funcs == nil {
+			return 0, errors.New("Error: undefined function")
+		}
+		if fn, ok := ast.funcs.find(expr.token.val); ok {
+			eparams := make([]float64, 0)
+			param := expr.token.fval.params
+			for param != nil {
+				val, err := eval(param)
+				if err != nil {
+					return 0, err
+				}
+				eparams = append(eparams, val)
+				param = param.next
+			}
+			return fn(eparams)
+		}
+		return 0, errors.New("Error: undefined function")
 	default:
-		return 0, errors.New("Error: cannot eveluate token")
+		return 0, fmt.Errorf("Error: cannot evaluate token: %d", expr.token.ttype)
 	}
 }
 
 func parse(tokens *Token) (*AstNode, error) {
+	var tmpexpr *AstNode
 	ast = &Ast{
 		expr: nil,
 		decls: nil,
 	}
 	token := tokens
 	ok := true
+	tmpexpr = nil
 	for token != nil {
 		if  token.ttype == TOKEN_TYPE_IDN &&
 		token.next != nil &&
@@ -406,6 +478,58 @@ func parse(tokens *Token) (*AstNode, error) {
 			if token == nil {
 				break
 			}
+		  } else if token.ttype == TOKEN_TYPE_IDN &&
+		          token.next != nil &&
+			  token.next.ttype == TOKEN_TYPE_LP {
+			var params *AstNode
+			params = nil
+			ftoken := &Token{
+				ttype: TOKEN_TYPE_FN,
+				val: token.val,
+				next: nil,
+				fval: nil,
+			}
+			tmpexpr = ast.expr
+			ast.expr = nil
+			token = token.next.next
+			for token != nil {
+				if token.ttype == TOKEN_TYPE_COMMA ||
+				   token.ttype == TOKEN_TYPE_RP {
+					if params == nil {
+						params = ast.expr
+					} else {
+						params.add(ast.expr)
+					}
+					ast.expr = nil
+					if token.ttype == TOKEN_TYPE_RP {
+						break
+					}
+					token = token.next
+					continue
+				}
+				if ast.expr == nil {
+					ast.expr = &AstNode{
+						token: token,
+						left: nil,
+						right: nil,
+						st: nil,
+						next: nil,
+						lp: nil,
+					}
+				} else {
+					ast_expr(ast.expr, token)
+				}
+				token = token.next
+			}
+			ast.expr = tmpexpr
+			fval := &FVal{
+				params: params,
+			}
+			ftoken.fval = fval
+			ast_expr(ast.expr, ftoken)
+			if token == nil {
+				break
+			}
 		  } else {
 			if ast.expr == nil {
 				ast.expr = &AstNode{
@@ -420,10 +544,6 @@ func parse(tokens *Token) (*AstNode, error) {
 				ast_expr(ast.expr, token)
 			}
 		}
-		/*
-		ast.print(0)
-		fmt.Println("==============")
-		*/
 		token = token.next
 	}
 	if ok {
@@ -460,6 +580,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_PLUS,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -467,6 +588,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_MINUS,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -474,6 +596,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_TIMES,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -481,6 +604,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_DIV,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -488,6 +612,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_LP,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -495,6 +620,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_RP,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -502,6 +628,7 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_EQUAL,
 				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -509,6 +636,15 @@ func lex(buff string) (*Token, error) {
 			t = &Token{
 				ttype: TOKEN_TYPE_SC,
 				next: nil,
+				fval: nil,
+			}
+			i++
+			break
+		case ',':
+			t = &Token{
+				ttype: TOKEN_TYPE_COMMA,
+				next: nil,
+				fval: nil,
 			}
 			i++
 			break
@@ -522,6 +658,7 @@ func lex(buff string) (*Token, error) {
 					ttype: TOKEN_TYPE_NUMBER,
 					val: val,
 					next: nil,
+					fval: nil,
 				}
 			} else if isidn(c) {
 				nl := i
@@ -532,6 +669,7 @@ func lex(buff string) (*Token, error) {
 					ttype: TOKEN_TYPE_IDN,
 					val: val,
 					next: nil,
+					fval: nil,
 				}
 			} else {
 				fmt.Println(c)
@@ -584,7 +722,23 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	res, err := eval(ast)
+	ast.funcs = &AstFunc{
+		idn: "pow",
+		call: func(params []float64) (float64, error) {
+			if len(params) < 2 {
+				return 0, errors.New("Error: missing parameters")
+			}
+			return math.Pow(params[0], params[1]), nil
+		},
+		next: nil,
+	}
+	ast.funcs.add("sqrt", func(params []float64) (float64, error) {
+		if len(params) < 1 {
+			return 0, errors.New("Error: missing parameters")
+		}
+		return math.Sqrt(params[0]), nil
+	})
+	res, err := eval(expr)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
