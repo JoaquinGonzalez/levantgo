@@ -68,11 +68,38 @@ func (t *Token) print() {
 }
 
 type AstNode struct {
-	token *Token
-	left  *AstNode
-	right *AstNode
-	st    *AstNode
-	lp    bool
+	token  *Token
+	left   *AstNode
+	right  *AstNode
+	st     *AstNode
+	next   *AstNode
+	lp     *AstNode
+	inlp  bool
+	dir    int
+}
+
+func (ast *AstNode) push(n *AstNode) {
+	if ast.lp == nil {
+		ast.lp = n
+	} else {
+		if ast.lp.next != nil {
+			ast.lp.push(n)
+		} else {
+			ast.lp.next = n
+		}
+	}
+}
+
+func (ast *AstNode) pop() *AstNode {
+	var tmp *AstNode
+
+	if ast.lp == nil {
+		return nil
+	} else {
+		tmp = ast.lp
+		ast.lp = ast.lp.next
+		return tmp
+	}
 }
 
 var ast *AstNode
@@ -80,34 +107,99 @@ var ast *AstNode
 func ast_expr(root *AstNode, t *Token) {
 	rp := precedence[root.token.ttype]
 	tp := precedence[t.ttype]
-	if tp >= rp {
-		if ast.st != nil {
-			ast.st.right = &AstNode{
-				token: t,
-				left: root,
-				right: nil,
-				st: nil,
-			}
+	lp := false
+	if root.token.ttype == TOKEN_TYPE_LP {
+		if root.right == nil {
+			lp = true
+			ast.inlp = true
 			ast.st = nil
+			if t.ttype == TOKEN_TYPE_RP {
+				if ast.pop() == nil {
+					ast.inlp = false
+				}
+				root.right = &AstNode{
+					token: t,
+					left: nil,
+					right: nil,
+					st: nil,
+					next: nil,
+				}
+			} else {
+				if root.left == nil {
+					root.left = &AstNode{
+						token: t,
+						left: nil,
+						right: nil,
+						st: nil,
+						next: nil,
+					}
+				} else {
+					ast.st = root
+					ast.dir = 1
+					ast_expr(root.left, t)
+				}
+			}
+		}
+	}
+	if lp { return }
+	if root == ast && ast.lp != nil && ast.inlp {
+		ast_expr(ast.lp, t)
+		return
+	}
+	if tp >= rp {
+		var tmp *AstNode
+
+		tmp = ast.st
+		if tmp != nil {
+			if ast.dir == 1 {
+				tmp.left = &AstNode{
+					token: t,
+					left: root,
+					right: nil,
+					st: nil,
+					next: nil,
+				}
+				if t.ttype == TOKEN_TYPE_LP {
+					ast.push(tmp.left)
+				}
+			} else if ast.dir == 2 {
+				tmp.right = &AstNode{
+					token: t,
+					left: root,
+					right: nil,
+					st: nil,
+					next: nil,
+				}
+				if t.ttype == TOKEN_TYPE_LP {
+					ast.push(tmp.right)
+				}
+			}
 		} else {
 			node := &AstNode{
 				token: t,
 				left: ast,
 				right: nil,
 				st: nil,
+				next: nil,
+				lp: nil,
+			}
+			if t.ttype == TOKEN_TYPE_LP {
+				ast.push(node)
 			}
 			ast = node
 		}
 	} else {
-		if ast.st != nil {
-			ast.st = nil
-		}
+		ast.st = nil
 		if root.left == nil {
 			root.left = &AstNode{
 				token: t,
 				left: nil,
 				right: nil,
 				st: nil,
+				next: nil,
+			}
+			if t.ttype == TOKEN_TYPE_LP {
+				ast.push(root.left)
 			}
 		} else {
 			if root.right == nil {
@@ -116,9 +208,14 @@ func ast_expr(root *AstNode, t *Token) {
 					left: nil,
 					right: nil,
 					st: nil,
+					next: nil,
+				}
+				if t.ttype == TOKEN_TYPE_LP {
+					ast.push(root.right)
 				}
 			} else {
 				ast.st = root
+				ast.dir = 2
 				ast_expr(root.right, t)
 			}
 		}
@@ -152,17 +249,17 @@ func (root *AstNode) print(depth int) {
 	}
 }
 
-func eval(ast *AstNode) (int, error) {
+func eval(ast *AstNode) (float64, error) {
 	if ast == nil {
 		return 0, errors.New("Error: invalid operation")
 	}
 	switch ast.token.ttype {
 	case TOKEN_TYPE_NUMBER:
-		n, err := strconv.ParseInt(ast.token.val, 10, 64)
+		n, err := strconv.ParseFloat(ast.token.val, 10)
 		if err != nil {
 			return 0, errors.New("Error: cannot evaluate number")
 		}
-		return int(n), nil
+		return n, nil
 	case TOKEN_TYPE_PLUS:
 		l, err := eval(ast.left)
 		if err != nil {
@@ -204,7 +301,7 @@ func eval(ast *AstNode) (int, error) {
 		}
 		return l / r, nil
 	case TOKEN_TYPE_LP:
-		if ast.right.token.ttype != TOKEN_TYPE_RP {
+		if ast.right == nil || ast.right.token.ttype != TOKEN_TYPE_RP {
 			return 0, errors.New("Error: unclosed parenthesis")
 		}
 		l, err := eval(ast.left)
@@ -228,15 +325,16 @@ func parse(tokens *Token) (*AstNode, error) {
 				left: nil,
 				right: nil,
 				st: nil,
-			}
-			if token.ttype == TOKEN_TYPE_LP {
-				ast.lp = true
+				next: nil,
+				lp: nil,
 			}
 		} else {
 			ast_expr(ast, token)
 		}
+		/*
 		ast.print(0)
 		fmt.Println("==============")
+		*/
 		token = token.next
 	}
 	if ok {
@@ -358,5 +456,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	fmt.Printf("%d\n", res)
+	fmt.Printf("%f\n", res)
 }
