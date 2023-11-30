@@ -3,28 +3,33 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 )
 
 const (
-	TOKEN_TYPE_NUMBER = 0
-	TOKEN_TYPE_PLUS   = 1
-	TOKEN_TYPE_MINUS  = 2
-	TOKEN_TYPE_TIMES  = 3
-	TOKEN_TYPE_DIV    = 4
-	TOKEN_TYPE_LP     = 5
-	TOKEN_TYPE_RP     = 6
+	TOKEN_TYPE_NUMBER = iota
+	TOKEN_TYPE_PLUS   = iota
+	TOKEN_TYPE_MINUS  = iota
+	TOKEN_TYPE_TIMES  = iota
+	TOKEN_TYPE_DIV    = iota
+	TOKEN_TYPE_LP     = iota
+	TOKEN_TYPE_RP     = iota
+	TOKEN_TYPE_IDN    = iota
+	TOKEN_TYPE_EQUAL  = iota
+	TOKEN_TYPE_SC     = iota
 )
 
 var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_NUMBER: 0,
-	TOKEN_TYPE_PLUS: 3,
-	TOKEN_TYPE_MINUS: 3,
-	TOKEN_TYPE_TIMES: 2,
-	TOKEN_TYPE_DIV: 2,
-	TOKEN_TYPE_LP: 1,
-	TOKEN_TYPE_RP: 1,
+	TOKEN_TYPE_IDN:    0,
+	TOKEN_TYPE_LP:     1,
+	TOKEN_TYPE_RP:     1,
+	TOKEN_TYPE_TIMES:  2,
+	TOKEN_TYPE_DIV:    2,
+	TOKEN_TYPE_PLUS:   3,
+	TOKEN_TYPE_MINUS:  3,
 }
 
 type Token struct {
@@ -67,6 +72,35 @@ func (t *Token) print() {
 	}
 }
 
+type AstDecl struct {
+	token *Token
+	next *AstDecl
+	expr *AstNode
+}
+
+func (decl *AstDecl) add(d *AstDecl) {
+	if decl.next != nil {
+		decl.next.add(d)
+	} else {
+		decl.next = d
+	}
+}
+
+func (decl *AstDecl) find(idn string) (*AstNode, bool) {
+	if decl.token == nil {
+		return nil, false
+	}
+	if decl.token.val == idn {
+		return decl.expr, true
+	} else {
+		if decl.next != nil {
+			return decl.next.find(idn)
+		} else {
+			return nil, false
+		}
+	}
+}
+
 type AstNode struct {
 	token  *Token
 	left   *AstNode
@@ -102,7 +136,12 @@ func (ast *AstNode) pop() *AstNode {
 	}
 }
 
-var ast *AstNode
+type Ast struct {
+	expr *AstNode
+	decls *AstDecl
+}
+
+var ast *Ast
 
 func ast_expr(root *AstNode, t *Token) {
 	rp := precedence[root.token.ttype]
@@ -111,11 +150,11 @@ func ast_expr(root *AstNode, t *Token) {
 	if root.token.ttype == TOKEN_TYPE_LP {
 		if root.right == nil {
 			lp = true
-			ast.inlp = true
-			ast.st = nil
+			ast.expr.inlp = true
+			ast.expr.st = nil
 			if t.ttype == TOKEN_TYPE_RP {
-				if ast.pop() == nil {
-					ast.inlp = false
+				if ast.expr.pop() == nil {
+					ast.expr.inlp = false
 				}
 				root.right = &AstNode{
 					token: t,
@@ -134,24 +173,24 @@ func ast_expr(root *AstNode, t *Token) {
 						next: nil,
 					}
 				} else {
-					ast.st = root
-					ast.dir = 1
+					ast.expr.st = root
+					ast.expr.dir = 1
 					ast_expr(root.left, t)
 				}
 			}
 		}
 	}
 	if lp { return }
-	if root == ast && ast.lp != nil && ast.inlp {
-		ast_expr(ast.lp, t)
+	if root == ast.expr && ast.expr.lp != nil && ast.expr.inlp {
+		ast_expr(ast.expr.lp, t)
 		return
 	}
 	if tp >= rp {
 		var tmp *AstNode
 
-		tmp = ast.st
+		tmp = ast.expr.st
 		if tmp != nil {
-			if ast.dir == 1 {
+			if ast.expr.dir == 1 {
 				tmp.left = &AstNode{
 					token: t,
 					left: root,
@@ -160,9 +199,9 @@ func ast_expr(root *AstNode, t *Token) {
 					next: nil,
 				}
 				if t.ttype == TOKEN_TYPE_LP {
-					ast.push(tmp.left)
+					ast.expr.push(tmp.left)
 				}
-			} else if ast.dir == 2 {
+			} else if ast.expr.dir == 2 {
 				tmp.right = &AstNode{
 					token: t,
 					left: root,
@@ -171,25 +210,25 @@ func ast_expr(root *AstNode, t *Token) {
 					next: nil,
 				}
 				if t.ttype == TOKEN_TYPE_LP {
-					ast.push(tmp.right)
+					ast.expr.push(tmp.right)
 				}
 			}
 		} else {
 			node := &AstNode{
 				token: t,
-				left: ast,
+				left: ast.expr,
 				right: nil,
 				st: nil,
 				next: nil,
 				lp: nil,
 			}
 			if t.ttype == TOKEN_TYPE_LP {
-				ast.push(node)
+				ast.expr.push(node)
 			}
-			ast = node
+			ast.expr = node
 		}
 	} else {
-		ast.st = nil
+		ast.expr.st = nil
 		if root.left == nil {
 			root.left = &AstNode{
 				token: t,
@@ -199,7 +238,7 @@ func ast_expr(root *AstNode, t *Token) {
 				next: nil,
 			}
 			if t.ttype == TOKEN_TYPE_LP {
-				ast.push(root.left)
+				ast.expr.push(root.left)
 			}
 		} else {
 			if root.right == nil {
@@ -211,11 +250,11 @@ func ast_expr(root *AstNode, t *Token) {
 					next: nil,
 				}
 				if t.ttype == TOKEN_TYPE_LP {
-					ast.push(root.right)
+					ast.expr.push(root.right)
 				}
 			} else {
-				ast.st = root
-				ast.dir = 2
+				ast.expr.st = root
+				ast.expr.dir = 2
 				ast_expr(root.right, t)
 			}
 		}
@@ -249,87 +288,137 @@ func (root *AstNode) print(depth int) {
 	}
 }
 
-func eval(ast *AstNode) (float64, error) {
-	if ast == nil {
+func eval(expr *AstNode) (float64, error) {
+	if expr == nil {
 		return 0, errors.New("Error: invalid operation")
 	}
-	switch ast.token.ttype {
+	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
-		n, err := strconv.ParseFloat(ast.token.val, 10)
+		n, err := strconv.ParseFloat(expr.token.val, 10)
 		if err != nil {
 			return 0, errors.New("Error: cannot evaluate number")
 		}
 		return n, nil
 	case TOKEN_TYPE_PLUS:
-		l, err := eval(ast.left)
+		l, err := eval(expr.left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(ast.right)
+		r, err := eval(expr.right)
 		if err != nil {
 			return 0, err
 		}
 		return l + r, nil
 	case TOKEN_TYPE_MINUS:
-		l, err := eval(ast.left)
+		l, err := eval(expr.left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(ast.right)
+		r, err := eval(expr.right)
 		if err != nil {
 			return 0, err
 		}
 		return l - r, nil
 	case TOKEN_TYPE_TIMES:
-		l, err := eval(ast.left)
+		l, err := eval(expr.left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(ast.right)
+		r, err := eval(expr.right)
 		if err != nil {
 			return 0, err
 		}
 		return l * r, nil
 	case TOKEN_TYPE_DIV:
-		l, err := eval(ast.left)
+		l, err := eval(expr.left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(ast.right)
+		r, err := eval(expr.right)
 		if err != nil {
 			return 0, err
 		}
 		return l / r, nil
 	case TOKEN_TYPE_LP:
-		if ast.right == nil || ast.right.token.ttype != TOKEN_TYPE_RP {
+		if expr.right == nil || expr.right.token.ttype != TOKEN_TYPE_RP {
 			return 0, errors.New("Error: unclosed parenthesis")
 		}
-		l, err := eval(ast.left)
+		l, err := eval(expr.left)
 		if err != nil {
 			return 0, err
 		}
 		return l, nil
+	case TOKEN_TYPE_IDN:
+		if ast.decls == nil {
+			return 0, errors.New("Error: undefined variable")
+		}
+		if expr, ok := ast.decls.find(expr.token.val); ok {
+			return eval(expr)
+		}
+		return 0, errors.New("Error: undefined variable")
 	default:
 		return 0, errors.New("Error: cannot eveluate token")
 	}
 }
 
 func parse(tokens *Token) (*AstNode, error) {
-	ast = nil
+	ast = &Ast{
+		expr: nil,
+		decls: nil,
+	}
 	token := tokens
 	ok := true
 	for token != nil {
-		if ast == nil {
-			ast = &AstNode{
-				token: token,
-				left: nil,
-				right: nil,
-				st: nil,
-				next: nil,
-				lp: nil,
+		if  token.ttype == TOKEN_TYPE_IDN &&
+		token.next != nil &&
+		token.next.ttype == TOKEN_TYPE_EQUAL {
+			tdecl := token
+			token = token.next.next
+			for token != nil {
+				if token.ttype == TOKEN_TYPE_SC {
+					break
+				}
+				if ast.expr == nil {
+					ast.expr = &AstNode{
+						token: token,
+						left: nil,
+						right: nil,
+						st: nil,
+						next: nil,
+						lp: nil,
+					}
+				} else {
+					ast_expr(ast.expr, token)
+				}
+				token = token.next
 			}
-		} else {
-			ast_expr(ast, token)
+			d := &AstDecl{
+				token: tdecl,
+				expr: ast.expr,
+				next: nil,
+			}
+			if ast.decls == nil {
+				ast.decls = d
+			} else {
+				ast.decls.add(d)
+			}
+			ast.expr = nil
+			if token == nil {
+				break
+			}
+		  } else {
+			if ast.expr == nil {
+				ast.expr = &AstNode{
+					token: token,
+					left: nil,
+					right: nil,
+					st: nil,
+					next: nil,
+					lp: nil,
+				}
+			} else {
+				ast_expr(ast.expr, token)
+			}
 		}
 		/*
 		ast.print(0)
@@ -338,20 +427,23 @@ func parse(tokens *Token) (*AstNode, error) {
 		token = token.next
 	}
 	if ok {
-		return ast, nil
+		return ast.expr, nil
 	}
 	return nil, errors.New("Error: parser error")
 }
 
 func lex(buff string) (*Token, error) {
 	var tokens *Token
+
+	isidn := func(c byte) bool {
+		return c >= 65 && c <= 90 || c >= 97 && c <= 122
+	}
 	isnumber := func(c byte) bool {
 		return c >= 48 && c <= 57
 	}
 	tokens = nil
 	ok := true
 	i := 0
-
 	for i < len(buff) {
 		var t *Token
 		c := buff[i]
@@ -359,6 +451,9 @@ func lex(buff string) (*Token, error) {
 
 		switch c {
 		case ' ':
+			i++
+			continue
+		case '\n':
 			i++
 			continue
 		case '+':
@@ -403,6 +498,20 @@ func lex(buff string) (*Token, error) {
 			}
 			i++
 			break
+		case '=':
+			t = &Token{
+				ttype: TOKEN_TYPE_EQUAL,
+				next: nil,
+			}
+			i++
+			break
+		case ';':
+			t = &Token{
+				ttype: TOKEN_TYPE_SC,
+				next: nil,
+			}
+			i++
+			break
 		default:
 			if isnumber(c) {
 				nl := i
@@ -414,6 +523,18 @@ func lex(buff string) (*Token, error) {
 					val: val,
 					next: nil,
 				}
+			} else if isidn(c) {
+				nl := i
+				i++
+				for i < len(buff) && isidn(buff[i]) { i++ }
+				val := buff[nl:i]
+				t = &Token{
+					ttype: TOKEN_TYPE_IDN,
+					val: val,
+					next: nil,
+				}
+			} else {
+				fmt.Println(c)
 			}
 			break
 		}
