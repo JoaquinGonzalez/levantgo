@@ -22,6 +22,13 @@ const (
 	TOKEN_TYPE_SC     = iota
 	TOKEN_TYPE_COMMA  = iota
 	TOKEN_TYPE_FN     = iota
+	TOKEN_TYPE_AND    = iota
+	TOKEN_TYPE_OR     = iota
+	TOKEN_TYPE_LT     = iota
+	TOKEN_TYPE_GT     = iota
+	TOKEN_TYPE_LET    = iota
+	TOKEN_TYPE_GET    = iota
+	TOKEN_TYPE_EE     = iota
 )
 
 var precedence map[int]int = map[int]int{
@@ -34,6 +41,32 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_DIV:    2,
 	TOKEN_TYPE_PLUS:   3,
 	TOKEN_TYPE_MINUS:  3,
+	TOKEN_TYPE_AND:    4,
+	TOKEN_TYPE_OR:     4,
+	TOKEN_TYPE_LT:     4,
+	TOKEN_TYPE_GT:     4,
+	TOKEN_TYPE_LET:    4,
+	TOKEN_TYPE_GET:    4,
+	TOKEN_TYPE_EE:     4,
+}
+
+var tokennames map[int]string = map[int]string{
+	TOKEN_TYPE_NUMBER: "NUMBER",
+	TOKEN_TYPE_IDN:    "IDENTIFIER",
+	TOKEN_TYPE_FN:     "FUNCTION",
+	TOKEN_TYPE_LP:     "LEFT PARENTHESIS",
+	TOKEN_TYPE_RP:     "RIGHT PARENTHESIS",
+	TOKEN_TYPE_TIMES:  "TIMES",
+	TOKEN_TYPE_DIV:    "DIVISION",
+	TOKEN_TYPE_PLUS:   "PLUS",
+	TOKEN_TYPE_MINUS:  "MINUS",
+	TOKEN_TYPE_AND:    "AND",
+	TOKEN_TYPE_OR:     "OR",
+	TOKEN_TYPE_LT:     "LESS THAN",
+	TOKEN_TYPE_GT:     "GREATER THAN",
+	TOKEN_TYPE_LET:    "LESS OR EQUAL THAN",
+	TOKEN_TYPE_GET:    "GREATER OR EQUAL THAN",
+	TOKEN_TYPE_EE:     "COMPARE EQUAL",
 }
 
 type FVal struct {
@@ -79,6 +112,12 @@ func (t *Token) print() {
 		break
 	case TOKEN_TYPE_RP:
 		fmt.Printf("TOKEN )\n")
+		break
+	case TOKEN_TYPE_AND:
+		fmt.Printf("TOKEN &&\n")
+		break
+	case TOKEN_TYPE_EE:
+		fmt.Printf("TOKEN ==\n")
 		break
 	}
 }
@@ -349,7 +388,17 @@ func (root *AstNode) print(depth int) {
 	}
 }
 
-func eval(expr *AstNode) (float64, error) {
+func isboolexpr(expr *AstNode) bool {
+	return expr.token.ttype == TOKEN_TYPE_AND ||
+	       expr.token.ttype == TOKEN_TYPE_OR ||
+	       expr.token.ttype == TOKEN_TYPE_LT ||
+	       expr.token.ttype == TOKEN_TYPE_LET ||
+	       expr.token.ttype == TOKEN_TYPE_GT ||
+	       expr.token.ttype == TOKEN_TYPE_GET ||
+	       expr.token.ttype == TOKEN_TYPE_EE
+}
+
+func eval(expr *AstNode) (interface{}, error) {
 	if expr == nil {
 		return 0, errors.New("Error: invalid operation")
 	}
@@ -369,7 +418,7 @@ func eval(expr *AstNode) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l + r, nil
+		return l.(float64) + r.(float64), nil
 	case TOKEN_TYPE_MINUS:
 		l, err := eval(expr.left)
 		if err != nil {
@@ -379,7 +428,7 @@ func eval(expr *AstNode) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l - r, nil
+		return l.(float64) - r.(float64), nil
 	case TOKEN_TYPE_TIMES:
 		l, err := eval(expr.left)
 		if err != nil {
@@ -389,7 +438,7 @@ func eval(expr *AstNode) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l * r, nil
+		return l.(float64) * r.(float64), nil
 	case TOKEN_TYPE_DIV:
 		l, err := eval(expr.left)
 		if err != nil {
@@ -399,7 +448,7 @@ func eval(expr *AstNode) (float64, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l / r, nil
+		return l.(float64) / r.(float64), nil
 	case TOKEN_TYPE_LP:
 		if expr.right == nil || expr.right.token.ttype != TOKEN_TYPE_RP {
 			return 0, errors.New("Error: unclosed parenthesis")
@@ -429,12 +478,89 @@ func eval(expr *AstNode) (float64, error) {
 				if err != nil {
 					return 0, err
 				}
-				eparams = append(eparams, val)
+				eparams = append(eparams, val.(float64))
 				param = param.next
 			}
 			return fn(eparams)
 		}
 		return 0, errors.New("Error: undefined function")
+	case TOKEN_TYPE_AND:
+		/*
+		if !isboolexpr(expr.left) || !isboolexpr(expr.right) {
+			expr.left.token.print()
+			expr.right.token.print()
+			return 0, errors.New("Error: invalid value type")
+		}
+		*/
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(bool) && r.(bool), nil
+	case TOKEN_TYPE_OR:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(bool) || r.(bool), nil
+	case TOKEN_TYPE_LT:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) < r.(float64), nil
+	case TOKEN_TYPE_LET:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) <= r.(float64), nil
+	case TOKEN_TYPE_GT:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) > r.(float64), nil
+	case TOKEN_TYPE_GET:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) >= r.(float64), nil
+	case TOKEN_TYPE_EE:
+		l, err := eval(expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval(expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) == r.(float64), nil
 	default:
 		return 0, fmt.Errorf("Error: cannot evaluate token: %d", expr.token.ttype)
 	}
@@ -637,12 +763,21 @@ func lex(buff string) (*Token, error) {
 			i++
 			break
 		case '=':
-			t = &Token{
-				ttype: TOKEN_TYPE_EQUAL,
-				next: nil,
-				fval: nil,
-			}
 			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = &Token{
+					ttype: TOKEN_TYPE_EE,
+					next: nil,
+					fval: nil,
+				}
+				i++
+			} else {
+				t = &Token{
+					ttype: TOKEN_TYPE_EQUAL,
+					next: nil,
+					fval: nil,
+				}
+			}
 			break
 		case ';':
 			t = &Token{
@@ -659,6 +794,62 @@ func lex(buff string) (*Token, error) {
 				fval: nil,
 			}
 			i++
+			break
+		case '&':
+			i++
+			if i < len(buff) && buff[i] == '&' {
+				t = &Token{
+					ttype: TOKEN_TYPE_AND,
+					next: nil,
+					fval: nil,
+				}
+				i++
+			}
+			break
+		case '|':
+			i++
+			if i < len(buff) && buff[i] == '|' {
+				t = &Token{
+					ttype: TOKEN_TYPE_OR,
+					next: nil,
+					fval: nil,
+				}
+				i++
+			}
+			break
+		case '<':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = &Token{
+					ttype: TOKEN_TYPE_LET,
+					next: nil,
+					fval: nil,
+				}
+				i++
+			} else {
+				t = &Token{
+					ttype: TOKEN_TYPE_LT,
+					next: nil,
+					fval: nil,
+				}
+			}
+			break
+		case '>':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = &Token{
+					ttype: TOKEN_TYPE_GET,
+					next: nil,
+					fval: nil,
+				}
+				i++
+			} else {
+				t = &Token{
+					ttype: TOKEN_TYPE_GT,
+					next: nil,
+					fval: nil,
+				}
+			}
 			break
 		default:
 			if isnumber(c) {
@@ -755,5 +946,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	fmt.Printf("%f\n", res)
+	fmt.Printf("%v\n", res)
 }
