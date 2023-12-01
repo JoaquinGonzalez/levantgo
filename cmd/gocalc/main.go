@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"flag"
 )
 
 const (
@@ -897,24 +898,33 @@ var tokens *Token
 
 func main() {
 	var err error
+	var filename string
+	var input string
 
 	if len(os.Args) < 2 {
 		fmt.Fprintf(os.Stderr, "Error: invalid usage\n")
+		fmt.Fprintf(os.Stderr, "gocalc [-f <file>] <expr>\n")
 		os.Exit(1)
 	}
-	f, err := os.Open(os.Args[1])
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
-		os.Exit(1)
+	flag.StringVar(&filename, "f", "", "Pass a file for input instead of expression")
+	flag.Parse()
+
+	if filename != "" {
+		f, err := os.Open(filename)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			os.Exit(1)
+		}
+		defer f.Close()
+		program, err := io.ReadAll(f)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			os.Exit(1)
+		}
+		input = string(program)
+	} else {
+		input = os.Args[1]
 	}
-	defer f.Close()
-	program, err := io.ReadAll(f)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
-		os.Exit(1)
-	}
-	//input := os.Args[1]
-	input := string(program)
 	tokens, err = lex(input)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
