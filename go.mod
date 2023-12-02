@@ -1,3 +1,3 @@
-module git.sr.git/~joaquin/gocalc
+module git.sr.git/~joaquin/miroh
 
 go 1.21.4
