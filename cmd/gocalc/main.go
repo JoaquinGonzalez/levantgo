@@ -192,7 +192,7 @@ func (ast *AstNode) pop() *AstNode {
 	}
 }
 
-type AstFnCall func(params []float64) (float64, error)
+type AstFnCall func(params []interface{}) (interface{}, error)
 
 type AstFunc struct {
 	idn string
@@ -472,7 +472,7 @@ func eval(expr *AstNode) (interface{}, error) {
 			return 0, errors.New("Error: undefined function")
 		}
 		if fn, ok := ast.funcs.find(expr.token.val); ok {
-			eparams := make([]float64, 0)
+			eparams := make([]interface{}, 0)
 			param := expr.token.fval.params
 			for param != nil {
 				val, err := eval(param)
@@ -930,31 +930,41 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	expr, err := parse(tokens)
+	_, err = parse(tokens)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
 	ast.funcs = &AstFunc{
 		idn: "pow",
-		call: func(params []float64) (float64, error) {
+		call: func(params []interface{}) (interface{}, error) {
 			if len(params) < 2 {
 				return 0, errors.New("Error: missing parameters")
 			}
-			return math.Pow(params[0], params[1]), nil
+			return math.Pow(params[0].(float64), params[1].(float64)), nil
 		},
 		next: nil,
 	}
-	ast.funcs.add("sqrt", func(params []float64) (float64, error) {
+	ast.funcs.add("sqrt", func(params []interface{}) (interface{}, error) {
 		if len(params) < 1 {
 			return 0, errors.New("Error: missing parameters")
 		}
-		return math.Sqrt(params[0]), nil
+		return math.Sqrt(params[0].(float64)), nil
 	})
-	res, err := eval(expr)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, err.Error())
-		os.Exit(1)
+	ast.funcs.add("print", func(params []interface{}) (interface{}, error) {
+		if len(params) < 1 {
+			return 0, errors.New("Error: missing parameters")
+		}
+		fmt.Println(fmt.Sprintf("%v", params[0]))
+		return nil, nil
+	})
+	for _, expr := range ast.stmts {
+		_, err := eval(expr)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err.Error())
+			os.Exit(1)
+		}
+		//fmt.Printf("%v\n", res)
 	}
 	fmt.Printf("%v\n", res)
 }
