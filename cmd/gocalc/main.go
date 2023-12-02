@@ -966,5 +966,4 @@ func main() {
 		}
 		//fmt.Printf("%v\n", res)
 	}
-	fmt.Printf("%v\n", res)
 }
