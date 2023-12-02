@@ -228,6 +228,7 @@ type Ast struct {
 	expr *AstNode
 	decls *AstDecl
 	funcs *AstFunc
+	stmts []*AstNode
 }
 
 var ast *Ast
@@ -642,7 +643,14 @@ func parse(tokens *Token) (*AstNode, error) {
 					}
 					token = token.next
 					continue
+		  } else {
+			if token.ttype == TOKEN_TYPE_SC {
+				if ast.expr == nil {
+					return nil, errors.New("Error: empty statement")
 				}
+				ast.stmts = append(ast.stmts, ast.expr)
+				ast.expr = nil
+			} else {
 				if ast.expr == nil {
 					ast.expr = &AstNode{
 						token: token,
@@ -651,6 +659,9 @@ func parse(tokens *Token) (*AstNode, error) {
 						st: nil,
 						next: nil,
 						lp: nil,
+					}
+					if token.ttype == TOKEN_TYPE_LP {
+						ast.expr.push(ast.expr)
 					}
 				} else {
 					ast_expr(ast.expr, token)
@@ -666,26 +677,15 @@ func parse(tokens *Token) (*AstNode, error) {
 			if token == nil {
 				break
 			}
-		  } else {
-			if ast.expr == nil {
-				ast.expr = &AstNode{
-					token: token,
-					left: nil,
-					right: nil,
-					st: nil,
-					next: nil,
-					lp: nil,
-				}
-				if token.ttype == TOKEN_TYPE_LP {
-					ast.expr.push(ast.expr)
-				}
-			} else {
-				ast_expr(ast.expr, token)
 			}
 		}
 		token = token.next
 	}
 	if ok {
+		if ast.expr != nil {
+			ast.stmts = append(ast.stmts, ast.expr)
+			ast.expr = nil
+		}
 		return ast.expr, nil
 	}
 	return nil, errors.New("Error: parser error")
