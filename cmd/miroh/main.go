@@ -577,7 +577,6 @@ func eval(expr *AstNode) (interface{}, error) {
 func parse_decl(tokens *Token) *Token {
 	token := tokens
 	tdecl := token
-	token = token.next.next
 	token = parse_expr(token.next.next)
 	d := &AstDecl{
 		token: tdecl,
