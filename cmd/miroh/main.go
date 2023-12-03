@@ -572,24 +572,7 @@ func parse_decl(tokens *Token) *Token {
 	token := tokens
 	tdecl := token
 	token = token.next.next
-	for token != nil {
-		if token.ttype == TOKEN_TYPE_SC {
-			break
-		}
-		if ast.expr == nil {
-			ast.expr = &AstNode{
-				token: token,
-				left: nil,
-				right: nil,
-				st: nil,
-				next: nil,
-				lp: nil,
-			}
-		} else {
-			ast_expr(ast.expr, token)
-		}
-		token = token.next
-	}
+	token = parse_expr(token.next.next)
 	d := &AstDecl{
 		token: tdecl,
 		expr: ast.expr,
@@ -605,9 +588,7 @@ func parse_decl(tokens *Token) *Token {
 
 func parse_fncall(tokens *Token) *Token {
 	var params *AstNode
-	params = nil
 	tmpexpr := ast.expr
-	ast.expr = nil
 	token := tokens
 	ftoken := &Token{
 		ttype: TOKEN_TYPE_FN,
@@ -618,31 +599,15 @@ func parse_fncall(tokens *Token) *Token {
 	token = token.next.next
 
 	for token != nil {
-		if token.ttype == TOKEN_TYPE_COMMA ||
-		   token.ttype == TOKEN_TYPE_RP {
-			if params == nil {
-				params = ast.expr
-			} else {
-				params.add(ast.expr)
-			}
-			ast.expr = nil
-			if token.ttype == TOKEN_TYPE_RP {
-				break
-			}
-			token = token.next
-			continue
-		}
-		if ast.expr == nil {
-			ast.expr = &AstNode{
-				token: token,
-				left: nil,
-				right: nil,
-				st: nil,
-				next: nil,
-				lp: nil,
-			}
+		ast.expr = nil
+		token = parse_expr(token)
+		if params == nil {
+			params = ast.expr
 		} else {
-			ast_expr(ast.expr, token)
+			params.add(ast.expr)
+		}
+		if token.ttype == TOKEN_TYPE_RP {
+			break
 		}
 		token = token.next
 	}
@@ -666,14 +631,16 @@ func parse_fncall(tokens *Token) *Token {
 	return token
 }
 
-func parse(tokens *Token) (*AstNode, error) {
-	ast = &Ast{
-		expr: nil,
-		decls: nil,
-	}
+func parse_expr(tokens *Token) *Token {
 	token := tokens
-	ok := true
+
 	for token != nil {
+		if token.ttype == TOKEN_TYPE_SC || token.ttype == TOKEN_TYPE_COMMA {
+			break
+		}
+		if token.ttype == TOKEN_TYPE_RP && ast.expr.lp == nil {
+			break
+		}
 		if  token.ttype == TOKEN_TYPE_IDN &&
 		token.next != nil &&
 		token.next.ttype == TOKEN_TYPE_EQUAL {
@@ -690,40 +657,46 @@ func parse(tokens *Token) (*AstNode, error) {
 				break
 			}
 		  } else {
-			if token.ttype == TOKEN_TYPE_SC {
-				if ast.expr == nil {
-					return nil, errors.New("Error: empty statement")
+			if ast.expr == nil {
+				ast.expr = &AstNode{
+					token: token,
+					left: nil,
+					right: nil,
+					st: nil,
+					next: nil,
+					lp: nil,
 				}
-				ast.stmts = append(ast.stmts, ast.expr)
-				ast.expr = nil
+				if token.ttype == TOKEN_TYPE_LP {
+					ast.expr.push(ast.expr)
+				}
 			} else {
-				if ast.expr == nil {
-					ast.expr = &AstNode{
-						token: token,
-						left: nil,
-						right: nil,
-						st: nil,
-						next: nil,
-						lp: nil,
-					}
-					if token.ttype == TOKEN_TYPE_LP {
-						ast.expr.push(ast.expr)
-					}
-				} else {
-					ast_expr(ast.expr, token)
-				}
+				ast_expr(ast.expr, token)
 			}
 		}
 		token = token.next
 	}
-	if ok {
-		if ast.expr != nil {
-			ast.stmts = append(ast.stmts, ast.expr)
-			ast.expr = nil
-		}
-		return ast.expr, nil
+	return token
+}
+
+func parse(tokens *Token) error {
+	ast = &Ast{
+		expr: nil,
+		decls: nil,
 	}
-	return nil, errors.New("Error: parser error")
+	token := tokens
+
+	for token != nil {
+		token = parse_expr(tokens)
+		if ast.expr == nil {
+			return errors.New("Error: parsing error")
+		}
+		ast.stmts = append(ast.stmts, ast.expr)
+		if token == nil {
+			break
+		}
+		token = token.next
+	}
+	return nil
 }
 
 func lex(buff string) (*Token, error) {
@@ -965,7 +938,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	_, err = parse(tokens)
+	err = parse(tokens)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
