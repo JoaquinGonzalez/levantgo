@@ -120,6 +120,12 @@ func (t *Token) print() {
 	case TOKEN_TYPE_EE:
 		fmt.Printf("TOKEN ==\n")
 		break
+	case TOKEN_TYPE_IDN:
+		fmt.Printf("TOKEN IDN = %s\n", t.val)
+		break
+	case TOKEN_TYPE_FN:
+		fmt.Printf("TOKEN FN = %s\n", t.val)
+		break
 	}
 }
 
