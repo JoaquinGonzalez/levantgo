@@ -34,6 +34,9 @@ const (
 	TOKEN_TYPE_LET    = iota
 	TOKEN_TYPE_GET    = iota
 	TOKEN_TYPE_EE     = iota
+	TOKEN_TYPE_LB     = iota
+	TOKEN_TYPE_RB     = iota
+	TOKEN_TYPE_IF     = iota
 )
 
 var precedence map[int]int = map[int]int{
@@ -202,6 +205,22 @@ func (ast *AstNode) pop() *AstNode {
 	}
 }
 
+func (ast *AstNode) Type() int {
+	return ast.token.ttype
+}
+
+func (ast *AstNode) Token() *Token {
+	return ast.token
+}
+
+func (ast *AstNode) Expr() *AstNode {
+	return ast
+}
+
+func (ast *AstNode) Body() []Stmt {
+	return nil
+}
+
 type AstFnCall func(params []interface{}) (interface{}, error)
 
 type AstFunc struct {
@@ -238,7 +257,36 @@ type Ast struct {
 	expr *AstNode
 	decls *AstDecl
 	funcs *AstFunc
-	stmts []*AstNode
+	stmts []Stmt
+}
+
+type Stmt interface {
+	Type() int
+	Token() *Token
+	Expr() *AstNode
+	Body() []Stmt
+}
+
+type Block struct {
+	token *Token
+	condition *AstNode
+	stmts []Stmt
+}
+
+func (b *Block) Token() *Token {
+	return b.token
+}
+
+func (b *Block) Type() int {
+	return b.token.ttype
+}
+
+func (b *Block) Expr() *AstNode {
+	return b.condition
+}
+
+func (b *Block) Body() []Stmt {
+	return b.stmts
 }
 
 var ast *Ast
@@ -410,62 +458,62 @@ func isboolexpr(expr *AstNode) bool {
 	       expr.token.ttype == TOKEN_TYPE_EE
 }
 
-func eval(expr *AstNode) (interface{}, error) {
-	if expr == nil {
+func eval(stmt Stmt) (interface{}, error) {
+	if stmt == nil {
 		return 0, errors.New("Error: invalid operation")
 	}
-	switch expr.token.ttype {
+	switch stmt.Type() {
 	case TOKEN_TYPE_NUMBER:
-		n, err := strconv.ParseFloat(expr.token.val, 10)
+		n, err := strconv.ParseFloat(stmt.Token().val, 10)
 		if err != nil {
 			return 0, errors.New("Error: cannot evaluate number")
 		}
 		return n, nil
 	case TOKEN_TYPE_PLUS:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) + r.(float64), nil
 	case TOKEN_TYPE_MINUS:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) - r.(float64), nil
 	case TOKEN_TYPE_TIMES:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) * r.(float64), nil
 	case TOKEN_TYPE_DIV:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) / r.(float64), nil
 	case TOKEN_TYPE_LP:
-		if expr.right == nil || expr.right.token.ttype != TOKEN_TYPE_RP {
+		if stmt.Expr().right == nil || stmt.Expr().right.token.ttype != TOKEN_TYPE_RP {
 			return 0, errors.New("Error: unclosed parenthesis")
 		}
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
@@ -474,7 +522,7 @@ func eval(expr *AstNode) (interface{}, error) {
 		if ast.decls == nil {
 			return 0, errors.New("Error: undefined variable")
 		}
-		if expr, ok := ast.decls.find(expr.token.val); ok {
+		if expr, ok := ast.decls.find(stmt.Expr().token.val); ok {
 			return eval(expr)
 		}
 		return 0, errors.New("Error: undefined variable")
@@ -482,9 +530,9 @@ func eval(expr *AstNode) (interface{}, error) {
 		if ast.funcs == nil {
 			return 0, errors.New("Error: undefined function")
 		}
-		if fn, ok := ast.funcs.find(expr.token.val); ok {
+		if fn, ok := ast.funcs.find(stmt.Expr().token.val); ok {
 			eparams := make([]interface{}, 0)
-			param := expr.token.fval.params
+			param := stmt.Expr().token.fval.params
 			for param != nil {
 				val, err := eval(param)
 				if err != nil {
@@ -504,78 +552,97 @@ func eval(expr *AstNode) (interface{}, error) {
 			return 0, errors.New("Error: invalid value type")
 		}
 		*/
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(bool) && r.(bool), nil
 	case TOKEN_TYPE_OR:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(bool) || r.(bool), nil
 	case TOKEN_TYPE_LT:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) < r.(float64), nil
 	case TOKEN_TYPE_LET:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) <= r.(float64), nil
 	case TOKEN_TYPE_GT:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) > r.(float64), nil
 	case TOKEN_TYPE_GET:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) >= r.(float64), nil
 	case TOKEN_TYPE_EE:
-		l, err := eval(expr.left)
+		l, err := eval(stmt.Expr().left)
 		if err != nil {
 			return 0, err
 		}
-		r, err := eval(expr.right)
+		r, err := eval(stmt.Expr().right)
 		if err != nil {
 			return 0, err
 		}
 		return l.(float64) == r.(float64), nil
+	case TOKEN_TYPE_IF:
+		c, err := eval(stmt.Expr())
+		if err != nil {
+			return 0, err
+		}
+		if c.(bool) {
+			return 0, eval_stmts(stmt.Body())
+		}
+		return 0, nil
 	default:
-		return 0, fmt.Errorf("Error: cannot evaluate token: %d", expr.token.ttype)
+		return 0, fmt.Errorf("Error: cannot evaluate token: %d", stmt.Token().ttype)
 	}
+}
+
+func eval_stmts(stmts []Stmt) error {
+	for _, stmt := range stmts {
+		_, err := eval(stmt)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func parse_decl(tokens *Token) *Token {
@@ -869,6 +936,22 @@ func lex(buff string) (*Token, error) {
 				}
 			}
 			break
+		case '{':
+			t = &Token{
+				ttype: TOKEN_TYPE_LB,
+				next: nil,
+				fval: nil,
+			}
+			i++
+			break
+		case '}':
+			t = &Token{
+				ttype: TOKEN_TYPE_RB,
+				next: nil,
+				fval: nil,
+			}
+			i++
+			break
 		default:
 			if isnumber(c) {
 				nl := i
@@ -886,11 +969,23 @@ func lex(buff string) (*Token, error) {
 				i++
 				for i < len(buff) && isidn(buff[i]) { i++ }
 				val := buff[nl:i]
-				t = &Token{
-					ttype: TOKEN_TYPE_IDN,
-					val: val,
-					next: nil,
-					fval: nil,
+				switch val {
+				case "if":
+					t = &Token{
+						ttype: TOKEN_TYPE_IF,
+						val: val,
+						next: nil,
+						fval: nil,
+					}
+					break
+				default:
+					t = &Token{
+						ttype: TOKEN_TYPE_IDN,
+						val: val,
+						next: nil,
+						fval: nil,
+					}
+					break
 				}
 			} else {
 				fmt.Println(c)
@@ -975,12 +1070,9 @@ func main() {
 		fmt.Println(fmt.Sprintf("%v", params[0]))
 		return nil, nil
 	})
-	for _, expr := range ast.stmts {
-		_, err := eval(expr)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-			os.Exit(1)
-		}
-		//fmt.Printf("%v\n", res)
+	err = eval_stmts(ast.stmts)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, err.Error())
+		os.Exit(1)
 	}
 }
