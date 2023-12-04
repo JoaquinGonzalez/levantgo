@@ -61,21 +61,27 @@ var precedence map[int]int = map[int]int{
 
 var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_NUMBER: "NUMBER",
-	TOKEN_TYPE_IDN:    "IDENTIFIER",
-	TOKEN_TYPE_FN:     "FUNCTION",
-	TOKEN_TYPE_LP:     "LEFT PARENTHESIS",
-	TOKEN_TYPE_RP:     "RIGHT PARENTHESIS",
-	TOKEN_TYPE_TIMES:  "TIMES",
-	TOKEN_TYPE_DIV:    "DIVISION",
-	TOKEN_TYPE_PLUS:   "PLUS",
-	TOKEN_TYPE_MINUS:  "MINUS",
-	TOKEN_TYPE_AND:    "AND",
-	TOKEN_TYPE_OR:     "OR",
-	TOKEN_TYPE_LT:     "LESS THAN",
-	TOKEN_TYPE_GT:     "GREATER THAN",
-	TOKEN_TYPE_LET:    "LESS OR EQUAL THAN",
-	TOKEN_TYPE_GET:    "GREATER OR EQUAL THAN",
-	TOKEN_TYPE_EE:     "COMPARE EQUAL",
+	TOKEN_TYPE_PLUS: "+",
+	TOKEN_TYPE_MINUS: "-",
+	TOKEN_TYPE_TIMES: "*",
+	TOKEN_TYPE_DIV: "/",
+	TOKEN_TYPE_LP: "(",
+	TOKEN_TYPE_RP: ")",
+	TOKEN_TYPE_IDN: "IDENTIFIER",
+	TOKEN_TYPE_EQUAL: "=",
+	TOKEN_TYPE_SC: ";",
+	TOKEN_TYPE_COMMA: ",",
+	TOKEN_TYPE_FN: "FUNCTION",
+	TOKEN_TYPE_AND: "&&",
+	TOKEN_TYPE_OR: "||",
+	TOKEN_TYPE_LT: "<",
+	TOKEN_TYPE_GT: ">",
+	TOKEN_TYPE_LET: "<=",
+	TOKEN_TYPE_GET: ">=",
+	TOKEN_TYPE_EE: "==",
+	TOKEN_TYPE_LB: "{",
+	TOKEN_TYPE_RB: "}",
+	TOKEN_TYPE_IF: "IF",
 }
 
 type FVal struct {
@@ -100,39 +106,19 @@ func (t *Token) add(a *Token) {
 }
 
 func (t *Token) print() {
+	types := tokennames[t.ttype]
 	switch t.ttype {
 	case TOKEN_TYPE_NUMBER:
-		fmt.Printf("TOKEN NUMBER = %s\n", t.val)
-		break
-	case TOKEN_TYPE_PLUS:
-		fmt.Printf("TOKEN +\n")
-		break
-	case TOKEN_TYPE_MINUS:
-		fmt.Printf("TOKEN -\n")
-		break
-	case TOKEN_TYPE_TIMES:
-		fmt.Printf("TOKEN *\n")
-		break
-	case TOKEN_TYPE_DIV:
-		fmt.Printf("TOKEN /\n")
-		break
-	case TOKEN_TYPE_LP:
-		fmt.Printf("TOKEN (\n")
-		break
-	case TOKEN_TYPE_RP:
-		fmt.Printf("TOKEN )\n")
-		break
-	case TOKEN_TYPE_AND:
-		fmt.Printf("TOKEN &&\n")
-		break
-	case TOKEN_TYPE_EE:
-		fmt.Printf("TOKEN ==\n")
+		fmt.Printf("TOKEN %s = %s\n", types, t.val)
 		break
 	case TOKEN_TYPE_IDN:
-		fmt.Printf("TOKEN IDN = %s\n", t.val)
+		fmt.Printf("TOKEN %s = %s\n", types, t.val)
 		break
 	case TOKEN_TYPE_FN:
-		fmt.Printf("TOKEN FN = %s\n", t.val)
+		fmt.Printf("TOKEN %s = %s\n", types, t.val)
+		break
+	default:
+		fmt.Printf("TOKEN %s\n", types)
 		break
 	}
 }
