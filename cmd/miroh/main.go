@@ -36,13 +36,15 @@ const (
 	TOKEN_TYPE_EE     = 18
 	TOKEN_TYPE_LB     = 19
 	TOKEN_TYPE_RB     = 20
-	TOKEN_TYPE_IF     = 21
+	TOKEN_TYPE_STRING = 21
+	TOKEN_TYPE_IF     = 22
 )
 
 var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_NUMBER: 0,
 	TOKEN_TYPE_IDN:    0,
 	TOKEN_TYPE_FN:     0,
+	TOKEN_TYPE_STRING: 0,
 	TOKEN_TYPE_EQUAL:  1,
 	TOKEN_TYPE_LP:     1,
 	TOKEN_TYPE_RP:     1,
@@ -611,6 +613,8 @@ func eval(stmt Stmt) (interface{}, error) {
 			return dval, nil
 		}
 		return 0, fmt.Errorf("Error: cannoat assing value to variable: %s", stmt.Token().val)
+	case TOKEN_TYPE_STRING:
+		return stmt.Token().val, nil
 	case TOKEN_TYPE_IF:
 		c, err := eval(stmt.Expr())
 		if err != nil {
@@ -983,6 +987,23 @@ func lex(buff string) (*Token, error) {
 			}
 			i++
 			break
+		case '"':
+			i++
+			nl := i
+			for i < len(buff) && buff[i] != '"' { i++ }
+			if buff[i] != '"' {
+				break
+			} else {
+				val := buff[nl:i]
+				t = &Token{
+					ttype: TOKEN_TYPE_STRING,
+					val: val,
+					next: nil,
+					fval: nil,
+				}
+				i++
+				break
+			}
 		default:
 			if isnumber(c) {
 				nl := i
