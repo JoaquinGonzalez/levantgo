@@ -660,13 +660,11 @@ func eval_stmts(stmts []Stmt) error {
 func parse_if(tokens *Token) *Token {
 	token := tokens
 	tokenif := token
-	token = token.next.next
-	token = parse_expr(token)
+	token = parse_expr(token.next)
 	b := &Block{
 		token: tokenif,
 		condition: ast.expr,
 	}
-	ast.expr = nil
 	if ast.blocks == nil {
 		ast.blocks = b
 	} else {
@@ -808,20 +806,7 @@ func parse(tokens *Token) error {
 			}
 			ast.expr = nil
 		} else if token.ttype == TOKEN_TYPE_IF {
-			tokenif := token
-			token = parse_expr(token.next)
-			if ast.expr == nil {
-				return errors.New("Error: parsing error")
-			}
-			b := &Block{
-				token: tokenif,
-				condition: ast.expr,
-			}
-			if ast.blocks == nil {
-				ast.blocks = b
-			} else {
-				ast.blocks.push(b)
-			}
+			token = parse_if(token)
 			ast.expr = nil
 		} else {
 			token = parse_expr(token)
