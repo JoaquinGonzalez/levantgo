@@ -792,6 +792,7 @@ func parse(tokens *Token) error {
 			}
 			ast.stmts = append(ast.stmts, ast.blocks)
 			ast.blocks = ast.blocks.next
+			ast.expr = nil;
 		} else if token.ttype == TOKEN_TYPE_IDN &&
 		          token.next != nil &&
 		          token.next.ttype == TOKEN_TYPE_EQUAL {
@@ -1124,7 +1125,7 @@ func main() {
 	})
 	err = eval_stmts(ast.stmts)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, err.Error())
+		fmt.Fprintf(os.Stderr, "%s\n", err.Error())
 		os.Exit(1)
 	}
 }
