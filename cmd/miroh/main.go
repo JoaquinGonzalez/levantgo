@@ -43,6 +43,7 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_NUMBER: 0,
 	TOKEN_TYPE_IDN:    0,
 	TOKEN_TYPE_FN:     0,
+	TOKEN_TYPE_EQUAL:  1,
 	TOKEN_TYPE_LP:     1,
 	TOKEN_TYPE_RP:     1,
 	TOKEN_TYPE_TIMES:  2,
@@ -140,6 +141,7 @@ type AstDecl struct {
 	token *Token
 	next *AstDecl
 	expr *AstNode
+	val interface{}
 }
 
 func (decl *AstDecl) add(d *AstDecl) {
@@ -150,12 +152,12 @@ func (decl *AstDecl) add(d *AstDecl) {
 	}
 }
 
-func (decl *AstDecl) find(idn string) (*AstNode, bool) {
+func (decl *AstDecl) find(idn string) (*AstDecl, bool) {
 	if decl.token == nil {
 		return nil, false
 	}
 	if decl.token.val == idn {
-		return decl.expr, true
+		return decl, true
 	} else {
 		if decl.next != nil {
 			return decl.next.find(idn)
@@ -258,6 +260,7 @@ type Ast struct {
 	decls *AstDecl
 	funcs *AstFunc
 	stmts []Stmt
+	blocks *Block
 }
 
 type Stmt interface {
@@ -271,6 +274,7 @@ type Block struct {
 	token *Token
 	condition *AstNode
 	stmts []Stmt
+	next *Block
 }
 
 func (b *Block) Token() *Token {
@@ -287,6 +291,14 @@ func (b *Block) Expr() *AstNode {
 
 func (b *Block) Body() []Stmt {
 	return b.stmts
+}
+
+func (b *Block) push(v *Block) {
+	if b.next != nil {
+		b.next.push(v)
+	} else {
+		b.next = v
+	}
 }
 
 var ast *Ast
@@ -520,12 +532,12 @@ func eval(stmt Stmt) (interface{}, error) {
 		return l, nil
 	case TOKEN_TYPE_IDN:
 		if ast.decls == nil {
-			return 0, errors.New("Error: undefined variable")
+			return 0, fmt.Errorf("Error: undefined variable %s\n", stmt.Token().val)
 		}
-		if expr, ok := ast.decls.find(stmt.Expr().token.val); ok {
-			return eval(expr)
+		if decl, ok := ast.decls.find(stmt.Expr().token.val); ok {
+			return decl.val, nil
 		}
-		return 0, errors.New("Error: undefined variable")
+		return 0, fmt.Errorf("Error: undefined variable %s\n", stmt.Token().val)
 	case TOKEN_TYPE_FN:
 		if ast.funcs == nil {
 			return 0, errors.New("Error: undefined function")
@@ -621,6 +633,20 @@ func eval(stmt Stmt) (interface{}, error) {
 			return 0, err
 		}
 		return l.(float64) == r.(float64), nil
+	case TOKEN_TYPE_EQUAL:
+		if stmt.Expr().left.token.ttype != TOKEN_TYPE_IDN {
+			return 0, errors.New("Error: syntax error can only assing to identifiers")
+		}
+		idn := stmt.Expr().left.token.val
+		if decl, ok := ast.decls.find(idn); ok {
+			dval, err := eval(stmt.Expr().right)
+			if err != nil {
+				return 0, err
+			}
+			decl.val = dval
+			return dval, nil
+		}
+		return 0, fmt.Errorf("Error: cannoat assing value to variable: %s", stmt.Token().val)
 	case TOKEN_TYPE_IF:
 		c, err := eval(stmt.Expr())
 		if err != nil {
@@ -631,7 +657,7 @@ func eval(stmt Stmt) (interface{}, error) {
 		}
 		return 0, nil
 	default:
-		return 0, fmt.Errorf("Error: cannot evaluate token: %d", stmt.Token().ttype)
+		return 0, fmt.Errorf("Error: cannot evaluate token: %d\n", stmt.Token().ttype)
 	}
 }
 
@@ -645,10 +671,28 @@ func eval_stmts(stmts []Stmt) error {
 	return nil
 }
 
+func parse_if(tokens *Token) *Token {
+	token := tokens
+	tokenif := token
+	token = token.next.next
+	token = parse_expr(token)
+	b := &Block{
+		token: tokenif,
+		condition: ast.expr,
+	}
+	ast.expr = nil
+	if ast.blocks == nil {
+		ast.blocks = b
+	} else {
+		ast.blocks.push(b)
+	}
+	return token
+}
+
 func parse_decl(tokens *Token) *Token {
 	token := tokens
 	tdecl := token
-	token = parse_expr(token.next.next)
+	token = parse_expr(token)
 	d := &AstDecl{
 		token: tdecl,
 		expr: ast.expr,
@@ -711,21 +755,13 @@ func parse_expr(tokens *Token) *Token {
 	token := tokens
 
 	for token != nil {
-		if token.ttype == TOKEN_TYPE_SC || token.ttype == TOKEN_TYPE_COMMA {
-			break
-		}
 		if token.ttype == TOKEN_TYPE_RP && ast.expr.lp == nil {
 			break
 		}
-		if  token.ttype == TOKEN_TYPE_IDN &&
-		token.next != nil &&
-		token.next.ttype == TOKEN_TYPE_EQUAL {
-			token = parse_decl(token)
-			ast.expr = nil
-			if token == nil {
-				break
-			}
-		  } else if token.ttype == TOKEN_TYPE_IDN &&
+		if token.ttype == TOKEN_TYPE_SC || token.ttype == TOKEN_TYPE_COMMA || token.ttype == TOKEN_TYPE_LB {
+			break
+		}
+		if token.ttype == TOKEN_TYPE_IDN &&
 		          token.next != nil &&
 			  token.next.ttype == TOKEN_TYPE_LP {
 			token = parse_fncall(token)
@@ -762,11 +798,56 @@ func parse(tokens *Token) error {
 	token := tokens
 
 	for token != nil {
-		token = parse_expr(tokens)
-		if ast.expr == nil {
-			return errors.New("Error: parsing error")
+		if token.ttype == TOKEN_TYPE_LB {
+			if ast.blocks == nil {
+				return errors.New("Error: empty block")
+			}
+		} else if token.ttype == TOKEN_TYPE_RB {
+			if ast.blocks == nil {
+				return errors.New("Error: unclosed brackets")
+			}
+			ast.stmts = append(ast.stmts, ast.blocks)
+			ast.blocks = ast.blocks.next
+		} else if token.ttype == TOKEN_TYPE_IDN &&
+		          token.next != nil &&
+		          token.next.ttype == TOKEN_TYPE_EQUAL {
+			token = parse_decl(token)
+			if ast.expr == nil {
+				return errors.New("Error: parsing error")
+			}
+			if ast.blocks != nil {
+				ast.blocks.stmts = append(ast.blocks.stmts, ast.expr)
+			} else {
+				ast.stmts = append(ast.stmts, ast.expr)
+			}
+			ast.expr = nil
+		} else if token.ttype == TOKEN_TYPE_IF {
+			tokenif := token
+			token = parse_expr(token.next)
+			if ast.expr == nil {
+				return errors.New("Error: parsing error")
+			}
+			b := &Block{
+				token: tokenif,
+				condition: ast.expr,
+			}
+			if ast.blocks == nil {
+				ast.blocks = b
+			} else {
+				ast.blocks.push(b)
+			}
+			ast.expr = nil
+		} else {
+			token = parse_expr(token)
+			if ast.expr == nil {
+				return errors.New("Error: parsing error")
+			}
+			if ast.blocks != nil {
+				ast.blocks.stmts = append(ast.blocks.stmts, ast.expr)
+			} else {
+				ast.stmts = append(ast.stmts, ast.expr)
+			}
 		}
-		ast.stmts = append(ast.stmts, ast.expr)
 		if token == nil {
 			break
 		}
@@ -797,6 +878,9 @@ func lex(buff string) (*Token, error) {
 			i++
 			continue
 		case '\n':
+			i++
+			continue
+		case '\t':
 			i++
 			continue
 		case '+':
@@ -973,7 +1057,6 @@ func lex(buff string) (*Token, error) {
 				case "if":
 					t = &Token{
 						ttype: TOKEN_TYPE_IF,
-						val: val,
 						next: nil,
 						fval: nil,
 					}
@@ -987,8 +1070,6 @@ func lex(buff string) (*Token, error) {
 					}
 					break
 				}
-			} else {
-				fmt.Println(c)
 			}
 			break
 		}
