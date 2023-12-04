@@ -125,32 +125,8 @@ func (t *Token) print() {
 
 type AstDecl struct {
 	token *Token
-	next *AstDecl
 	expr *AstNode
 	val interface{}
-}
-
-func (decl *AstDecl) add(d *AstDecl) {
-	if decl.next != nil {
-		decl.next.add(d)
-	} else {
-		decl.next = d
-	}
-}
-
-func (decl *AstDecl) find(idn string) (*AstDecl, bool) {
-	if decl.token == nil {
-		return nil, false
-	}
-	if decl.token.val == idn {
-		return decl, true
-	} else {
-		if decl.next != nil {
-			return decl.next.find(idn)
-		} else {
-			return nil, false
-		}
-	}
 }
 
 type AstNode struct {
@@ -243,7 +219,7 @@ func (fn *AstFunc) add(idn string, call AstFnCall) {
 
 type Ast struct {
 	expr *AstNode
-	decls *AstDecl
+	decls map[string]*AstDecl
 	funcs *AstFunc
 	stmts []Stmt
 	blocks *Block
@@ -520,8 +496,9 @@ func eval(stmt Stmt) (interface{}, error) {
 		if ast.decls == nil {
 			return 0, fmt.Errorf("Error: undefined variable %s\n", stmt.Token().val)
 		}
-		if decl, ok := ast.decls.find(stmt.Expr().token.val); ok {
-			return decl.val, nil
+		d := ast.decls[stmt.Expr().token.val]
+		if d != nil {
+			return d.val, nil
 		}
 		return 0, fmt.Errorf("Error: undefined variable %s\n", stmt.Token().val)
 	case TOKEN_TYPE_FN:
@@ -624,12 +601,13 @@ func eval(stmt Stmt) (interface{}, error) {
 			return 0, errors.New("Error: syntax error can only assing to identifiers")
 		}
 		idn := stmt.Expr().left.token.val
-		if decl, ok := ast.decls.find(idn); ok {
+		d := ast.decls[idn]
+		if d != nil {
 			dval, err := eval(stmt.Expr().right)
 			if err != nil {
 				return 0, err
 			}
-			decl.val = dval
+			d.val = dval
 			return dval, nil
 		}
 		return 0, fmt.Errorf("Error: cannoat assing value to variable: %s", stmt.Token().val)
@@ -683,13 +661,8 @@ func parse_decl(tokens *Token) *Token {
 	d := &AstDecl{
 		token: tdecl,
 		expr: ast.expr,
-		next: nil,
 	}
-	if ast.decls == nil {
-		ast.decls = d
-	} else {
-		ast.decls.add(d)
-	}
+	ast.decls[tdecl.val] = d
 	return token
 }
 
@@ -780,7 +753,7 @@ func parse_expr(tokens *Token) *Token {
 func parse(tokens *Token) error {
 	ast = &Ast{
 		expr: nil,
-		decls: nil,
+		decls: map[string]*AstDecl{},
 	}
 	token := tokens
 
