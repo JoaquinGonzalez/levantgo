@@ -15,28 +15,28 @@ import (
 )
 
 const (
-	TOKEN_TYPE_NUMBER = iota
-	TOKEN_TYPE_PLUS   = iota
-	TOKEN_TYPE_MINUS  = iota
-	TOKEN_TYPE_TIMES  = iota
-	TOKEN_TYPE_DIV    = iota
-	TOKEN_TYPE_LP     = iota
-	TOKEN_TYPE_RP     = iota
-	TOKEN_TYPE_IDN    = iota
-	TOKEN_TYPE_EQUAL  = iota
-	TOKEN_TYPE_SC     = iota
-	TOKEN_TYPE_COMMA  = iota
-	TOKEN_TYPE_FN     = iota
-	TOKEN_TYPE_AND    = iota
-	TOKEN_TYPE_OR     = iota
-	TOKEN_TYPE_LT     = iota
-	TOKEN_TYPE_GT     = iota
-	TOKEN_TYPE_LET    = iota
-	TOKEN_TYPE_GET    = iota
-	TOKEN_TYPE_EE     = iota
-	TOKEN_TYPE_LB     = iota
-	TOKEN_TYPE_RB     = iota
-	TOKEN_TYPE_IF     = iota
+	TOKEN_TYPE_NUMBER = 0
+	TOKEN_TYPE_PLUS   = 1
+	TOKEN_TYPE_MINUS  = 2
+	TOKEN_TYPE_TIMES  = 3
+	TOKEN_TYPE_DIV    = 4
+	TOKEN_TYPE_LP     = 5
+	TOKEN_TYPE_RP     = 6
+	TOKEN_TYPE_IDN    = 7
+	TOKEN_TYPE_EQUAL  = 8
+	TOKEN_TYPE_SC     = 9
+	TOKEN_TYPE_COMMA  = 10
+	TOKEN_TYPE_FN     = 11
+	TOKEN_TYPE_AND    = 12
+	TOKEN_TYPE_OR     = 13
+	TOKEN_TYPE_LT     = 14
+	TOKEN_TYPE_GT     = 15
+	TOKEN_TYPE_LET    = 16
+	TOKEN_TYPE_GET    = 17
+	TOKEN_TYPE_EE     = 18
+	TOKEN_TYPE_LB     = 19
+	TOKEN_TYPE_RB     = 20
+	TOKEN_TYPE_IF     = 21
 )
 
 var precedence map[int]int = map[int]int{
