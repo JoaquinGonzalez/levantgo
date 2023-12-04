@@ -1,3 +1,7 @@
+/*
+ * Copyright 2023 Joaquin Gonzalez <njoaquindev@gmail.com>
+ * see LICENSE.txt for details
+ */
 package main
 
 import (
