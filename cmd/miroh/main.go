@@ -515,7 +515,7 @@ func eval(stmt Stmt) (interface{}, error) {
 				if err != nil {
 					return 0, err
 				}
-				eparams = append(eparams, val.(float64))
+				eparams = append(eparams, val)
 				param = param.next
 			}
 			return fn(eparams)
