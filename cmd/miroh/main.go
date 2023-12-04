@@ -597,7 +597,7 @@ func eval(stmt Stmt) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) == r.(float64), nil
+		return l == r, nil
 	case TOKEN_TYPE_EQUAL:
 		if stmt.Expr().left.token.ttype != TOKEN_TYPE_IDN {
 			return 0, errors.New("Error: syntax error can only assing to identifiers")
