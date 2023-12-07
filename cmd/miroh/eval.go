@@ -1,0 +1,214 @@
+package main
+
+import (
+	"errors"
+	"strconv"
+	"fmt"
+)
+
+func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
+	if expr == nil {
+		return 0, errors.New("Error: invalid operation")
+	}
+	switch expr.token.ttype {
+	case TOKEN_TYPE_NUMBER:
+		n, err := strconv.ParseFloat(expr.token.val, 10)
+		if err != nil {
+			return 0, errors.New("Error: cannot evaluate number")
+		}
+		return n, nil
+	case TOKEN_TYPE_PLUS:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) + r.(float64), nil
+	case TOKEN_TYPE_MINUS:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) - r.(float64), nil
+	case TOKEN_TYPE_TIMES:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) * r.(float64), nil
+	case TOKEN_TYPE_DIV:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) / r.(float64), nil
+	case TOKEN_TYPE_LP:
+		if expr.right == nil || expr.right.token.ttype != TOKEN_TYPE_RP {
+			return 0, errors.New("Error: unclosed parenthesis")
+		}
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		return l, nil
+	case TOKEN_TYPE_AND:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(bool) && r.(bool), nil
+	case TOKEN_TYPE_OR:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(bool) || r.(bool), nil
+	case TOKEN_TYPE_EQ:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l == r, nil
+	case TOKEN_TYPE_NOTEQ:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l != r, nil
+	case TOKEN_TYPE_LESS:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) < r.(float64), nil
+	case TOKEN_TYPE_LESSEQ:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) <= r.(float64), nil
+	case TOKEN_TYPE_GREATER:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) > r.(float64), nil
+	case TOKEN_TYPE_GREATEREQ:
+		l, err := eval_expr(b, expr.left)
+		if err != nil {
+			return 0, err
+		}
+		r, err := eval_expr(b, expr.right)
+		if err != nil {
+			return 0, err
+		}
+		return l.(float64) >= r.(float64), nil
+	case TOKEN_TYPE_IDN:
+		if val, ok := b.findVar(expr.token.val); ok {
+			return val, nil
+		}
+		return nil, fmt.Errorf("Error: undefined variable: %s", expr.token.val)
+	case TOKEN_TYPE_FN:
+		if call, ok := b.findFn(expr.token.val); ok {
+			eparams := []interface{}{}
+			for _, p := range expr.token.fparams {
+				v, err := eval_expr(b, p)
+				if err != nil {
+					return nil, err
+				}
+				eparams = append(eparams, v)
+			}
+			return call(eparams)
+		}
+		return nil, fmt.Errorf("Error: undefined function: %s", expr.token.val)
+	default:
+		return 0, fmt.Errorf("Error: cannot evaluate token: %s", expr.token)
+	}
+}
+
+func eval_if(b *Block, sif *StmtIf) (interface{}, error) {
+	c, err := eval_expr(b, sif.condition)
+	if err != nil {
+		return nil, err
+	}
+	if c.(bool) {
+		return eval(sif.block)
+	}
+	return nil, nil
+}
+
+func eval_decl(b *Block, decl *Decl) (interface{}, error) {
+	val, err := eval_expr(b, decl.expr)
+	if err != nil {
+		return nil, err
+	}
+	decl.val = val
+	b.Decls[decl.idn] = decl
+	return val, nil
+}
+
+func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
+	switch stmt.Type() {
+	case STMT_EXPR:
+		return eval_expr(b, stmt.(*AstNode))
+	case STMT_DECL:
+		return eval_decl(b, stmt.(*Decl))
+	case STMT_IF:
+		return eval_if(b, stmt.(*StmtIf))
+	default:
+		return 0, fmt.Errorf("Error: unrecognized statetment")
+	}
+}
+
+func eval(b *Block) (interface{}, error) {
+	for _, stmt := range b.Stmts {
+		_, err := eval_stmt(b, stmt)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return nil, nil
+}

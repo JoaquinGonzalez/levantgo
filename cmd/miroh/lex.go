@@ -1,0 +1,148 @@
+package main
+
+import (
+	"fmt"
+)
+
+func lex(buff string) (*List[*Token], error) {
+	tokens := NewList[*Token]()
+	isidn := func(c byte) bool {
+		return c >= 65 && c <= 90 || c >= 97 && c <= 122
+	}
+	isnumber := func(c byte) bool {
+		return c >= 48 && c <= 57
+	}
+	i := 0
+	for i < len(buff) {
+		var t *Token
+		c := buff[i]
+		t = nil
+
+		switch c {
+		case ' ':
+			fallthrough
+		case '\t':
+			fallthrough
+		case '\n':
+			i++
+			continue
+		case '+':
+			t = NewToken(TOKEN_TYPE_PLUS, "+")
+			i++
+			break
+		case '-':
+			t = NewToken(TOKEN_TYPE_MINUS, "-")
+			i++
+			break
+		case '*':
+			t = NewToken(TOKEN_TYPE_TIMES, "*")
+			i++
+			break
+		case '/':
+			i++
+			if i < len(buff) && buff[i] == '/' {
+				for i < len(buff) && buff[i] != '\n' { i++ }
+				continue
+			} else {
+				t = NewToken(TOKEN_TYPE_DIV, "/")
+			}
+			break
+		case '(':
+			t = NewToken(TOKEN_TYPE_LP, "(")
+			i++
+			break
+		case ')':
+			t = NewToken(TOKEN_TYPE_RP, ")")
+			i++
+			break
+		case '&':
+			i++
+			if i < len(buff) && buff[i] == '&' {
+				t = NewToken(TOKEN_TYPE_AND, "&&")
+				i++
+			}
+			break
+		case '|':
+			i++
+			if i < len(buff) && buff[i] == '|' {
+				t = NewToken(TOKEN_TYPE_OR, "||")
+				i++
+			}
+			break
+		case '=':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = NewToken(TOKEN_TYPE_EQ, "==")
+				i++
+			} else {
+				t = NewToken(TOKEN_TYPE_ASSIGN, "=")
+			}
+			break
+		case '!':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = NewToken(TOKEN_TYPE_NOTEQ, "!=")
+				i++
+			}
+			break
+		case '<':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = NewToken(TOKEN_TYPE_LESSEQ, "<=")
+				i++
+			} else {
+				t = NewToken(TOKEN_TYPE_LESS, "<")
+			}
+			break
+		case '>':
+			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = NewToken(TOKEN_TYPE_GREATEREQ, ">=")
+				i++
+			} else {
+				t = NewToken(TOKEN_TYPE_GREATER, ">")
+			}
+			break
+		case ';':
+			t = NewToken(TOKEN_TYPE_SC, ";")
+			i++
+			break
+		case '{':
+			t = NewToken(TOKEN_TYPE_LB, "{")
+			i++
+			break
+		case '}':
+			t = NewToken(TOKEN_TYPE_RB, "}")
+			i++
+			break
+		case ',':
+			t = NewToken(TOKEN_TYPE_COMMA, ",")
+			i++
+			break
+		default:
+			if isnumber(c) {
+				nl := i
+				i++
+				for i < len(buff) && isnumber(buff[i]) { i++ }
+				t = NewToken(TOKEN_TYPE_NUMBER, buff[nl:i])
+			} else if isidn(c) {
+				nl := i
+				i++
+				for i < len(buff) && isidn(buff[i]) { i++ }
+				val := buff[nl:i]
+				switch val {
+				case "if":
+					t = NewToken(TOKEN_TYPE_IF, val)
+				default:
+					t = NewToken(TOKEN_TYPE_IDN, val)
+				}
+			}
+			break
+		}
+		if t == nil {
+			return nil, fmt.Errorf("Error: unrecognized token: %c", c)
+		}
+		tokens.append(t)
+	}
+	return tokens, nil
+}
