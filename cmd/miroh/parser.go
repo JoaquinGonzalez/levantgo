@@ -87,8 +87,12 @@ func (b *Block) findFn(idn string) (FnCallback, bool) {
 }
 
 func (b *Block) findVar(idn string) (interface{}, bool) {
-	v := b.Decls[idn]
-	if v != nil {
+	v, ok := b.Decls[idn]
+	if ok {
+		return v.val, true
+	}
+	v, ok = global.Decls[idn]
+	if ok {
 		return v.val, true
 	}
 	return nil, false
