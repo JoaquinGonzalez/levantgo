@@ -27,6 +27,7 @@ const (
 	TOKEN_TYPE_FN
 	TOKEN_TYPE_IF
 	TOKEN_TYPE_ELSE
+	TOKEN_TYPE_WHILE
 )
 
 var precedence map[int]int = map[int]int{
