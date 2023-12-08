@@ -87,10 +87,10 @@ func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
 
 func parse_ast_expr(expr *AstNode, t *Token) error {
 	_, ok := precedence[t.ttype]
-	if !ok {
+	if !ok && t.ttype != TOKEN_TYPE_FN {
 		return fmt.Errorf("Error: invalid expression")
 	}
-	ast_expr(currentExpr, t)
+	ast_expr(expr, t)
 	return nil
 }
 
