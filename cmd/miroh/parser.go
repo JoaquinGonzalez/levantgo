@@ -98,6 +98,16 @@ func (b *Block) findVar(idn string) (interface{}, bool) {
 	return nil, false
 }
 
+func (b *Block) assignVar(idn string, decl *Decl) {
+	_, gf := global.Decls[idn]
+	_, lf := b.Decls[idn]
+	if gf && !lf {
+		global.Decls[idn] = decl
+	} else {
+		b.Decls[idn] = decl
+	}
+}
+
 func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
 	tmp := litem.advance(n)
 	if tmp == nil {
@@ -335,8 +345,9 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+var global *Block
 func parse(litem *ListItem[*Token]) (*Block, error) {
-	global := NewBlock()
+	global = NewBlock()
 	_, err := parse_block(litem, global)
 	if err != nil {
 		return nil, err
