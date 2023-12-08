@@ -123,7 +123,10 @@ func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				return nil, err
 			}
 		default:
-			ast_expr(currentExpr, token)
+			if err = parse_ast_expr(currentExpr, token); err != nil {
+				return nil, err
+			}
+			//ast_expr(currentExpr, token)
 			break
 		}
 		if exit { break }
@@ -224,6 +227,9 @@ func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 		}
 		elseb := NewBlock()
 		litem, err = parse_block(litem.advance(3), elseb)
+		if err != nil {
+			return nil, err
+		}
 		ifstmt.stmtElse = elseb
 	}
 	b.Stmts = append(b.Stmts, ifstmt)
