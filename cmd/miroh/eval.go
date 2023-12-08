@@ -12,6 +12,9 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 	}
 	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
+		if expr.left != nil || expr.right != nil {
+			return 0, fmt.Errorf("Error: invalid expression")
+		}
 		n, err := strconv.ParseFloat(expr.token.val, 10)
 		if err != nil {
 			return 0, errors.New("Error: cannot evaluate number")
@@ -147,6 +150,9 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		}
 		return l.(float64) >= r.(float64), nil
 	case TOKEN_TYPE_IDN:
+		if expr.left != nil || expr.right != nil {
+			return 0, fmt.Errorf("Error: invalid expression")
+		}
 		if val, ok := b.findVar(expr.token.val); ok {
 			return val, nil
 		}
