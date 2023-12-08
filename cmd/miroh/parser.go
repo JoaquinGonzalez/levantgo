@@ -104,14 +104,18 @@ func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 		switch token.ttype {
 		case TOKEN_TYPE_LP:
 			lpcount++
-			ast_expr(currentExpr, token)
+			if err = parse_ast_expr(currentExpr, token); err != nil {
+				return nil, err
+			}
 			break
 		case TOKEN_TYPE_RP:
 			if lpcount == 0 {
 				exit = true
 			} else {
 				lpcount--
-				ast_expr(currentExpr, token)
+				if err = parse_ast_expr(currentExpr, token); err != nil {
+					return nil, err
+				}
 			}
 			break
 		case TOKEN_TYPE_COMMA:
@@ -126,7 +130,6 @@ func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 			if err = parse_ast_expr(currentExpr, token); err != nil {
 				return nil, err
 			}
-			//ast_expr(currentExpr, token)
 			break
 		}
 		if exit { break }
@@ -138,12 +141,12 @@ func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 	var err error
 	token := litem.val
-	if litem.next != nil {
+	if litem.advance(1) != nil {
 		switch litem.next.val.ttype {
 		case TOKEN_TYPE_LP:
 			tmpexpr := currentExpr
 			ftoken := NewToken(TOKEN_TYPE_FN, token.val)
-			litem = litem.next.next
+			litem = litem.advance(2)
 			for litem != nil {
 				litem, err = parse_fnparam(litem)
 				if err != nil {
@@ -170,11 +173,15 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 			*/
 			break
 		default:
-			ast_expr(currentExpr, token)
+			if err = parse_ast_expr(currentExpr, token); err != nil {
+				return nil, err
+			}
 			break
 		}
 	} else {
-		ast_expr(currentExpr, token)
+		if err = parse_ast_expr(currentExpr, token); err != nil {
+			return nil, err
+		}
 	}
 	return litem, nil
 }
@@ -198,33 +205,35 @@ func parse_expr(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 			}
 			break
 		default:
-			ast_expr(currentExpr, token)
+			if err = parse_ast_expr(currentExpr, token); err != nil {
+				return nil, err
+			}
 			break
 		}
 		if exit { break }
-		litem = litem.next
+		litem = litem.advance(1)
 	}
 	return litem, nil
 }
 
 func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
-	litem, err = parse_expr(litem.next)
+	litem, err = parse_expr(litem.advance(1))
 	if err != nil {
 		return nil, err
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_LB {
+	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
 		return nil, fmt.Errorf("Error: invalid if syntax")
 	}
 	condition := currentExpr
 	ifb := NewBlock()
-	litem, err = parse_block(litem.next, ifb)
+	litem, err = parse_block(litem.advance(1), ifb)
 	if err != nil {
 		return nil, err
 	}
 	ifstmt := NewStmtIf(condition, ifb)
-	if litem.advance(1) != nil && litem.advance(1).val.ttype == TOKEN_TYPE_ELSE {
-		if litem.advance(2) != nil && litem.advance(2).val.ttype != TOKEN_TYPE_LB { 
+	if peek_token(litem, 1, TOKEN_TYPE_ELSE) {
+		if !peek_token(litem, 2, TOKEN_TYPE_LB) { 
 			return nil, fmt.Errorf("Error: invalid else syntax")
 		}
 		elseb := NewBlock()
@@ -252,9 +261,9 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 			}
 			break
 		case TOKEN_TYPE_IDN:
-			if litem.next != nil && litem.next.val.ttype == TOKEN_TYPE_ASSIGN {
+			if peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
 				idn := litem.val.val
-				litem, err = parse_expr(litem.next.next)
+				litem, err = parse_expr(litem.advance(2))
 				if err != nil {
 					return nil, err
 				}
@@ -274,7 +283,7 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 		if litem == nil {
 			break
 		}
-		litem = litem.next
+		litem = litem.advance(1)
 	}
 	return litem, nil
 }
