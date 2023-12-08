@@ -158,8 +158,10 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 			if litem == nil || litem.val.ttype != TOKEN_TYPE_RP {
 				return nil, fmt.Errorf("Error: unclosed paranthesis in function call")
 			}
-			currentExpr = nil
-			ast_expr(tmpexpr, ftoken)
+			currentExpr = tmpexpr
+			if err = parse_ast_expr(currentExpr, ftoken); err != nil {
+				return nil, err
+			}
 			break
 		case TOKEN_TYPE_ASSIGN:
 			/*
