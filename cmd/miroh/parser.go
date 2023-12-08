@@ -6,6 +6,7 @@ const (
 	STMT_EXPR = iota
 	STMT_DECL
 	STMT_IF
+	STMT_WHILE
 )
 
 type Stmt interface {
@@ -45,6 +46,22 @@ func NewStmtIf(condition *AstNode, block *Block) *StmtIf {
 
 func (sif *StmtIf) Type() int {
 	return STMT_IF
+}
+
+type StmtWhile struct {
+	condition *AstNode
+	block *Block
+}
+
+func NewStmtWhile(condition *AstNode, block *Block) *StmtWhile {
+	return &StmtWhile{
+		condition: condition,
+		block: block,
+	}
+}
+
+func (sw *StmtWhile) Type() int {
+	return STMT_WHILE
 }
 
 type FnCallback func(params []interface{}) (interface{}, error)
@@ -247,6 +264,26 @@ func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	litem, err = parse_expr(litem.advance(1))
+	if err != nil {
+		return nil, err
+	}
+	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
+		return nil, fmt.Errorf("Error: invalid while syntax")
+	}
+	condition := currentExpr
+	whileb := NewBlock()
+	litem, err = parse_block(litem.advance(1), whileb)
+	if err != nil {
+		return nil, err
+	}
+	whilestmt := NewStmtWhile(condition, whileb)
+	b.Stmts = append(b.Stmts, whilestmt)
+	return litem, nil
+}
+
 func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	for litem != nil {
@@ -258,6 +295,12 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 			litem, err = parse_if(litem, b)
 			if err != nil {
 				return nil, err
+			}
+			break
+		case TOKEN_TYPE_WHILE:
+			litem, err = parse_while(litem, b)
+			if err != nil {
+				return  nil, err
 			}
 			break
 		case TOKEN_TYPE_IDN:
