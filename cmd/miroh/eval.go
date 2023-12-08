@@ -8,7 +8,7 @@ import (
 
 func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 	if expr == nil {
-		return 0, errors.New("Error: invalid operation")
+		panic("Error: invalid operation")
 	}
 	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
