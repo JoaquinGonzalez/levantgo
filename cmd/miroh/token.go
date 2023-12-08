@@ -32,6 +32,7 @@ const (
 var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_NUMBER:    0,
 	TOKEN_TYPE_IDN:       0,
+	TOKEN_TYPE_FN:        0,
 	TOKEN_TYPE_RP:        1,
 	TOKEN_TYPE_LP:        1,
 	TOKEN_TYPE_TIMES:     2,
