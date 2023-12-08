@@ -190,6 +190,21 @@ func eval_if(b *Block, sif *StmtIf) (interface{}, error) {
 	return nil, nil
 }
 
+func eval_while(b *Block, swhile *StmtWhile) (interface{}, error) {
+	c, err := eval_expr(b, swhile.condition)
+	if err != nil {
+		return nil, err
+	}
+	if c.(bool) {
+		_, err = eval(swhile.block)
+		if err != nil {
+			return nil, err
+		}
+		return eval_while(b, swhile)
+	}
+	return nil, nil
+}
+
 func eval_decl(b *Block, decl *Decl) (interface{}, error) {
 	val, err := eval_expr(b, decl.expr)
 	if err != nil {
@@ -208,6 +223,8 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 		return eval_decl(b, stmt.(*Decl))
 	case STMT_IF:
 		return eval_if(b, stmt.(*StmtIf))
+	case STMT_WHILE:
+		return eval_while(b, stmt.(*StmtWhile))
 	default:
 		return 0, fmt.Errorf("Error: unrecognized statetment")
 	}
