@@ -9,6 +9,17 @@ type ListItem[T ListVal] struct {
 	next *ListItem[T]
 }
 
+func (l *ListItem[T]) advance(n int) *ListItem[T] {
+	tmp := l
+	for i := 0; i < n; i++ {
+		if tmp.next == nil {
+			return nil
+		}
+		tmp = tmp.next
+	}
+	return tmp
+}
+
 type List[T ListVal] struct {
 	root *ListItem[T]
 }
