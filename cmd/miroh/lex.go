@@ -133,6 +133,8 @@ func lex(buff string) (*List[*Token], error) {
 				switch val {
 				case "if":
 					t = NewToken(TOKEN_TYPE_IF, val)
+				case "else":
+					t = NewToken(TOKEN_TYPE_ELSE, val)
 				default:
 					t = NewToken(TOKEN_TYPE_IDN, val)
 				}

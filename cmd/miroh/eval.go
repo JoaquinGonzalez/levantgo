@@ -176,6 +176,10 @@ func eval_if(b *Block, sif *StmtIf) (interface{}, error) {
 	}
 	if c.(bool) {
 		return eval(sif.block)
+	} else {
+		if sif.stmtElse != nil {
+			return eval(sif.stmtElse)
+		}
 	}
 	return nil, nil
 }

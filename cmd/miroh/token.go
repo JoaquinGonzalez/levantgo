@@ -26,6 +26,7 @@ const (
 	TOKEN_TYPE_IDN
 	TOKEN_TYPE_FN
 	TOKEN_TYPE_IF
+	TOKEN_TYPE_ELSE
 )
 
 var precedence map[int]int = map[int]int{
@@ -71,6 +72,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_IDN:       "IDN",
 	TOKEN_TYPE_FN:        "FN",
 	TOKEN_TYPE_IF:        "IF",
+	TOKEN_TYPE_ELSE:      "ELSE",
 }
 
 type Token struct {
