@@ -211,7 +211,7 @@ func eval_decl(b *Block, decl *Decl) (interface{}, error) {
 		return nil, err
 	}
 	decl.val = val
-	b.Decls[decl.idn] = decl
+	b.assignVar(decl.idn, decl)
 	return val, nil
 }
 
