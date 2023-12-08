@@ -77,6 +77,23 @@ func (b *Block) findVar(idn string) (interface{}, bool) {
 	return nil, false
 }
 
+func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
+	tmp := litem.advance(n)
+	if tmp == nil {
+		return false
+	}
+	return tmp.val.ttype == ttype
+}
+
+func parse_ast_expr(expr *AstNode, t *Token) error {
+	_, ok := precedence[t.ttype]
+	if !ok {
+		return fmt.Errorf("Error: invalid expression")
+	}
+	ast_expr(currentExpr, t)
+	return nil
+}
+
 func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 	var err error
 	currentExpr = nil
