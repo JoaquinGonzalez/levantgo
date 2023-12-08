@@ -34,6 +34,7 @@ if (a == 2) {
 ## TODO
 
 * ~~Implement while loops~~
+* Implement arrays
 * Implement strings
 * Improve error handling
 * Improve lexical and parsing error logging
