@@ -33,7 +33,7 @@ if (a == 2) {
 
 ## TODO
 
+* ~~Implement while loops~~
 * Implement strings
-* Implement while loops
 * Improve error handling
 * Improve lexical and parsing error logging
