@@ -115,6 +115,14 @@ func lex(buff string) (*List[*Token], error) {
 			t = NewToken(TOKEN_TYPE_RB, "}")
 			i++
 			break
+		case '[':
+			t = NewToken(TOKEN_TYPE_LSB, "[")
+			i++
+			break
+		case ']':
+			t = NewToken(TOKEN_TYPE_RSB, "]")
+			i++
+			break
 		case ',':
 			t = NewToken(TOKEN_TYPE_COMMA, ",")
 			i++
