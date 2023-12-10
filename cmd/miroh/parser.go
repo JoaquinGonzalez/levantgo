@@ -197,6 +197,43 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				return nil, err
 			}
 			break
+		case TOKEN_TYPE_LSB:
+			aitoken := NewToken(TOKEN_TYPE_ARRAYI, token.val)
+			tmpexpr := currentExpr
+			currentExpr = nil
+			exit := false
+			litem = litem.advance(2)
+			for litem != nil {
+				token := litem.val
+				switch token.ttype {
+				case TOKEN_TYPE_RSB:
+					exit = true
+				case TOKEN_TYPE_IDN:
+					litem, err = parse_idn(litem)
+					if err != nil {
+						return nil, err
+					}
+				case TOKEN_TYPE_LSB:
+					litem, err = parse_array(litem)
+					if err != nil {
+						return nil, err
+					}
+				default:
+					if err = parse_ast_expr(currentExpr, token); err != nil {
+						return nil, err
+					}
+				}
+				if exit { break }
+				litem = litem.advance(1)
+			}
+			if currentExpr == nil || litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
+				return nil, fmt.Errorf("Error: invalid array index")
+			}
+			aitoken.params = append(aitoken.params, currentExpr)
+			currentExpr = tmpexpr
+			if err = parse_ast_expr(currentExpr, aitoken); err != nil {
+				return nil, err
+			}
 		case TOKEN_TYPE_ASSIGN:
 			/*
 			* TODO
