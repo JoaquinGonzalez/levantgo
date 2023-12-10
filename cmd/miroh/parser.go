@@ -69,6 +69,7 @@ type FnCallback func(params []interface{}) (interface{}, error)
 type Block struct {
 	Decls map[string]*Decl
 	Stmts []Stmt
+	prev *Block
 }
 
 func NewBlock() *Block {
@@ -91,21 +92,28 @@ func (b *Block) findVar(idn string) (interface{}, bool) {
 	if ok {
 		return v.val, true
 	}
-	v, ok = global.Decls[idn]
-	if ok {
-		return v.val, true
+	pb := b.prev
+	for pb != nil {
+		v, ok := pb.Decls[idn]
+		if ok {
+			return v.val, true
+		}
+		pb = pb.prev
 	}
 	return nil, false
 }
 
 func (b *Block) assignVar(idn string, decl *Decl) {
-	_, gf := global.Decls[idn]
-	_, lf := b.Decls[idn]
-	if gf && !lf {
-		global.Decls[idn] = decl
-	} else {
-		b.Decls[idn] = decl
+	pb := b.prev
+	for pb != nil {
+		_, ok := pb.Decls[idn]
+		if ok {
+			pb.Decls[idn] = decl
+			return
+		}
+		pb = pb.prev
 	}
+	b.Decls[idn] = decl
 }
 
 func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
@@ -352,6 +360,7 @@ func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	}
 	condition := currentExpr
 	ifb := NewBlock()
+	ifb.prev = b
 	litem, err = parse_block(litem.advance(1), ifb)
 	if err != nil {
 		return nil, err
@@ -362,6 +371,7 @@ func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 			return nil, fmt.Errorf("Error: invalid else syntax")
 		}
 		elseb := NewBlock()
+		elseb.prev = b
 		litem, err = parse_block(litem.advance(3), elseb)
 		if err != nil {
 			return nil, err
@@ -383,6 +393,7 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	}
 	condition := currentExpr
 	whileb := NewBlock()
+	whileb.prev = b
 	litem, err = parse_block(litem.advance(1), whileb)
 	if err != nil {
 		return nil, err
