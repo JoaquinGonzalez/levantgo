@@ -160,7 +160,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 	case TOKEN_TYPE_FN:
 		if call, ok := b.findFn(expr.token.val); ok {
 			eparams := []interface{}{}
-			for _, p := range expr.token.fparams {
+			for _, p := range expr.token.params {
 				v, err := eval_expr(b, p)
 				if err != nil {
 					return nil, err
@@ -170,6 +170,16 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 			return call(eparams)
 		}
 		return nil, fmt.Errorf("Error: undefined function: %s", expr.token.val)
+	case TOKEN_TYPE_ARRAY:
+		eparams := []interface{}{}
+		for _, p := range expr.token.params {
+			v, err := eval_expr(b, p)
+			if err != nil {
+				return nil, err
+			}
+			eparams = append(eparams, v)
+		}
+		return eparams, nil
 	default:
 		return 0, fmt.Errorf("Error: cannot evaluate token: %s", expr.token)
 	}
