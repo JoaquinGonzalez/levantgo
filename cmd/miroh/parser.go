@@ -183,7 +183,7 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				if err != nil {
 					return nil, err
 				}
-				ftoken.fparams = append(ftoken.fparams, currentExpr)
+				ftoken.params = append(ftoken.params, currentExpr)
 				if litem == nil || litem.val.ttype == TOKEN_TYPE_RP {
 					break
 				}
@@ -217,6 +217,57 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+func parse_array(litem *ListItem[*Token]) (*ListItem[*Token], error) {
+	var err error
+	tmpexpr := currentExpr
+	atoken := NewToken(TOKEN_TYPE_ARRAY, "")
+	litem = litem.advance(1)
+	for litem != nil {
+		currentExpr = nil
+		exit := false
+		for litem != nil {
+			token := litem.val
+			switch token.ttype {
+			case TOKEN_TYPE_RSB:
+				fallthrough
+			case TOKEN_TYPE_COMMA:
+				exit = true
+			case TOKEN_TYPE_LSB:
+				litem, err = parse_array(litem)
+				if err != nil {
+					return nil, err
+				}
+			case TOKEN_TYPE_IDN:
+				litem, err = parse_idn(litem)
+				if err != nil {
+					return nil, err
+				}
+			default:
+				if err = parse_ast_expr(currentExpr, token); err != nil {
+					return nil, err
+				}
+			}
+			if exit { break }
+			litem = litem.advance(1)
+		}
+		if exit {
+			atoken.params = append(atoken.params, currentExpr)
+		}
+		if litem == nil || litem.val.ttype == TOKEN_TYPE_RSB {
+			break
+		}
+		litem = litem.advance(1)
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
+		return nil, fmt.Errorf("Error: unclosed array")
+	}
+	currentExpr = tmpexpr
+	if err := parse_ast_expr(currentExpr, atoken); err != nil {
+		return nil, err
+	}
+	return litem, nil
+}
+
 func parse_expr(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 	var err error
 	currentExpr = nil
@@ -228,6 +279,12 @@ func parse_expr(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 			fallthrough
 		case TOKEN_TYPE_LB:
 			exit = true
+			break
+		case TOKEN_TYPE_LSB:
+			litem, err = parse_array(litem)
+			if err != nil {
+				return nil, err
+			}
 			break
 		case TOKEN_TYPE_IDN:
 			litem, err = parse_idn(litem)
