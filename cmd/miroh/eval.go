@@ -180,6 +180,23 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 			eparams = append(eparams, v)
 		}
 		return eparams, nil
+	case TOKEN_TYPE_ARRAYI:
+		idn := expr.token.val
+		vv, ok := b.findVar(idn)
+		if !ok {
+			return nil, fmt.Errorf("Error: undefined array")
+		}
+		indexExpr := expr.token.params[0]
+		v, err := eval_expr(b, indexExpr)
+		if err != nil {
+			return nil, err
+		}
+		avar := vv.([]interface{})
+		index := int(v.(float64))
+		if index < 0 || len(avar) < index {
+			return nil, fmt.Errorf("Error: array out of bounds")
+		}
+		return avar[index], nil
 	default:
 		return 0, fmt.Errorf("Error: cannot evaluate token: %s", expr.token)
 	}
