@@ -4,7 +4,8 @@ import "fmt"
 
 const (
 	STMT_EXPR = iota
-	STMT_DECL
+	STMT_DECL_VAR
+	STMT_DECL_FN
 	STMT_IF
 	STMT_WHILE
 )
@@ -13,21 +14,52 @@ type Stmt interface {
 	Type() int
 }
 
-type Decl struct {
+type Decl interface {
+	Idn() string
+	Type() int
+}
+
+type DeclVar struct {
 	idn  string
 	expr *AstNode
 	val  interface{}
 }
 
-func NewDecl(idn string, expr *AstNode) *Decl {
-	return &Decl{
+func NewDeclVar(idn string, expr *AstNode) *DeclVar {
+	return &DeclVar{
 		idn: idn,
 		expr: expr,
 	}
 }
 
-func (d *Decl) Type() int {
-	return STMT_DECL
+func (d *DeclVar) Idn() string {
+	return d.idn
+}
+
+func (d *DeclVar) Type() int {
+	return STMT_DECL_VAR
+}
+
+type DeclFn struct {
+	idn string
+	params []*Token
+	block *Block
+}
+
+func NewDeclFn(idn string, b *Block, params []*Token) *DeclFn {
+	return &DeclFn{
+		idn: idn,
+		params: params,
+		block: b,
+	}
+}
+
+func (d *DeclFn) Idn() string {
+	return d.idn
+}
+
+func (d *DeclFn) Type() int {
+	return STMT_DECL_FN
 }
 
 type StmtIf struct {
