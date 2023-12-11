@@ -158,7 +158,25 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		}
 		return nil, fmt.Errorf("Error: undefined variable: %s", expr.token.val)
 	case TOKEN_TYPE_FN:
-		if call, ok := b.findFn(expr.token.val); ok {
+		if decl, ok := b.findFn(expr.token.val); ok {
+			if len(decl.params) != len(expr.token.params) {
+				fmt.Printf("len(decl.params): %v\n", len(decl.params))
+				fmt.Printf("len(expr.token.params): %v\n", len(expr.token.params))
+				return nil, fmt.Errorf("Error: invalid parameter length")
+			}
+			for i, p := range expr.token.params {
+				v, err := eval_expr(b, p)
+				if err != nil {
+					return nil, err
+				}
+				idn := decl.params[i].val
+				vdecl := NewDeclVar(idn, p)
+				vdecl.val = v
+				decl.block.assignVar(idn, vdecl)
+			}
+			return eval(decl.block)
+		}
+		if call, ok := globalFn[expr.token.val]; ok {
 			eparams := []interface{}{}
 			for _, p := range expr.token.params {
 				v, err := eval_expr(b, p)
@@ -167,7 +185,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 				}
 				eparams = append(eparams, v)
 			}
-			return call(eparams)
+			return call(eparams, b)
 		}
 		return nil, fmt.Errorf("Error: undefined function: %s", expr.token.val)
 	case TOKEN_TYPE_ARRAY:
