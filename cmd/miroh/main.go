@@ -63,13 +63,13 @@ func main() {
 		fmt.Fprintln(os.Stderr, err.Error())
 		os.Exit(1)
 	}
-	globalFn["pow"] = func(params []interface{}) (interface{}, error) {
+	globalFn["pow"] = func(params []interface{}, b *Block) (interface{}, error) {
 		if len(params) != 2 {
 			return nil, fmt.Errorf("Error: invalid function parameters")
 		}
 		return math.Pow(params[0].(float64), params[1].(float64)), nil
 	}
-	globalFn["print"] = func(params []interface{}) (interface{}, error) {
+	globalFn["print"] = func(params []interface{}, b *Block) (interface{}, error) {
 		if len(params) != 1 {
 			return nil, fmt.Errorf("Error: invalid function paramenters")
 		}
