@@ -9,33 +9,6 @@ import (
 )
 
 func main() {
-	/*
-	r := bufio.NewReader(os.Stdin)
-	for  {
-		input, err := r.ReadString('\n')
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Error\n")
-			os.Exit(1)
-		}
-		tokens, err := lex(input)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-			continue
-		}
-		currentExpr = nil
-		expr, err := parse(tokens)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-			continue
-		}
-		res, err := eval(expr)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-			continue
-		}
-		fmt.Printf("%v\n", res)
-	}
-	*/
 	if len(os.Args) < 2 {
 		fmt.Fprintf(os.Stderr, "Error: invalid usage\n")
 		fmt.Fprintf(os.Stderr, "gocalc <expr>\n")
