@@ -96,7 +96,7 @@ func (sw *StmtWhile) Type() int {
 	return STMT_WHILE
 }
 
-type FnCallback func(params []interface{}) (interface{}, error)
+type FnCallback func(params []interface{}, b *Block) (interface{}, error)
 
 type Block struct {
 	Decls map[string]Decl
