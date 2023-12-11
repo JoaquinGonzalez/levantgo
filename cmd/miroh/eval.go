@@ -209,12 +209,23 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return nil, err
 		}
-		avar := vv.([]interface{})
 		index := int(v.(int64))
-		if index < 0 || len(avar) < index {
-			return nil, fmt.Errorf("Error: array out of bounds")
+		switch vv.(type) {
+		case string:
+			avar := vv.(string)
+			if index < 0 || len(avar) < index {
+				return nil, fmt.Errorf("Error: array out of bounds")
+			}
+			return avar[index], nil
+		default:
+			avar := vv.([]interface{})
+			if index < 0 || len(avar) < index {
+				return nil, fmt.Errorf("Error: array out of bounds")
+			}
+			return avar[index], nil
 		}
-		return avar[index], nil
+	case TOKEN_TYPE_STRING:
+		return expr.token.val, nil
 	default:
 		return 0, fmt.Errorf("Error: cannot evaluate token: %s", expr.token)
 	}
