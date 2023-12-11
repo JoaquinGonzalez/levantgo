@@ -265,6 +265,14 @@ func eval_decl_fn(b *Block, decl *DeclFn) (interface{}, error) {
 	return nil, nil
 }
 
+func eval_ret(b *Block, stmt *StmtRet) (interface{}, error) {
+	v, err := eval_expr(b, stmt.expr)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
 func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 	switch stmt.Type() {
 	case STMT_EXPR:
@@ -277,6 +285,8 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 		return eval_if(b, stmt.(*StmtIf))
 	case STMT_WHILE:
 		return eval_while(b, stmt.(*StmtWhile))
+	case STMT_RET:
+		return eval_ret(b, stmt.(*StmtRet))
 	default:
 		return 0, fmt.Errorf("Error: unrecognized statetment")
 	}
@@ -284,9 +294,12 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 
 func eval(b *Block) (interface{}, error) {
 	for _, stmt := range b.Stmts {
-		_, err := eval_stmt(b, stmt)
+		res, err := eval_stmt(b, stmt)
 		if err != nil {
 			return nil, err
+		}
+		if stmt.Type() == STMT_RET {
+			return res, nil
 		}
 	}
 	return nil, nil
