@@ -99,14 +99,14 @@ func (sw *StmtWhile) Type() int {
 type FnCallback func(params []interface{}) (interface{}, error)
 
 type Block struct {
-	Decls map[string]*Decl
+	Decls map[string]Decl
 	Stmts []Stmt
 	prev *Block
 }
 
 func NewBlock() *Block {
 	return &Block{
-		Decls: map[string]*Decl{},
+		Decls: map[string]Decl{},
 	}
 }
 
@@ -122,20 +122,28 @@ func (b *Block) findFn(idn string) (FnCallback, bool) {
 func (b *Block) findVar(idn string) (interface{}, bool) {
 	v, ok := b.Decls[idn]
 	if ok {
-		return v.val, true
+		if v.Type() != STMT_DECL_VAR {
+			return nil, false
+		}
+		dvar := v.(*DeclVar)
+		return dvar.val, true
 	}
 	pb := b.prev
 	for pb != nil {
 		v, ok := pb.Decls[idn]
 		if ok {
-			return v.val, true
+			if v.Type() != STMT_DECL_VAR {
+				return nil, false
+			}
+			dvar := v.(*DeclVar)
+			return dvar.val, true
 		}
 		pb = pb.prev
 	}
 	return nil, false
 }
 
-func (b *Block) assignVar(idn string, decl *Decl) {
+func (b *Block) assignVar(idn string, decl *DeclVar) {
 	pb := b.prev
 	for pb != nil {
 		_, ok := pb.Decls[idn]
@@ -461,7 +469,7 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				if err != nil {
 					return nil, err
 				}
-				d := NewDecl(idn, currentExpr)
+				d := NewDeclVar(idn, currentExpr)
 				b.Stmts = append(b.Stmts, d)
 				break
 			}
