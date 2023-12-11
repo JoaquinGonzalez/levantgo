@@ -15,11 +15,11 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if expr.left != nil || expr.right != nil {
 			return 0, fmt.Errorf("Error: invalid expression")
 		}
-		n, err := strconv.ParseFloat(expr.token.val, 10)
+		n, err := strconv.ParseInt(expr.token.val, 10, 64)
 		if err != nil {
 			return 0, errors.New("Error: cannot evaluate number")
 		}
-		return n, nil
+		return int64(n), nil
 	case TOKEN_TYPE_PLUS:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -29,7 +29,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) + r.(float64), nil
+		return l.(int64) + r.(int64), nil
 	case TOKEN_TYPE_MINUS:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -39,7 +39,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) - r.(float64), nil
+		return l.(int64) - r.(int64), nil
 	case TOKEN_TYPE_TIMES:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -49,7 +49,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) * r.(float64), nil
+		return l.(int64) * r.(int64), nil
 	case TOKEN_TYPE_DIV:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -59,7 +59,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) / r.(float64), nil
+		return l.(int64) / r.(int64), nil
 	case TOKEN_TYPE_LP:
 		if expr.right == nil || expr.right.token.ttype != TOKEN_TYPE_RP {
 			return 0, errors.New("Error: unclosed parenthesis")
@@ -118,7 +118,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) < r.(float64), nil
+		return l.(int64) < r.(int64), nil
 	case TOKEN_TYPE_LESSEQ:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -128,7 +128,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) <= r.(float64), nil
+		return l.(int64) <= r.(int64), nil
 	case TOKEN_TYPE_GREATER:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -138,7 +138,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) > r.(float64), nil
+		return l.(int64) > r.(int64), nil
 	case TOKEN_TYPE_GREATEREQ:
 		l, err := eval_expr(b, expr.left)
 		if err != nil {
@@ -148,7 +148,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if err != nil {
 			return 0, err
 		}
-		return l.(float64) >= r.(float64), nil
+		return l.(int64) >= r.(int64), nil
 	case TOKEN_TYPE_IDN:
 		if expr.left != nil || expr.right != nil {
 			return 0, fmt.Errorf("Error: invalid expression")
@@ -192,7 +192,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 			return nil, err
 		}
 		avar := vv.([]interface{})
-		index := int(v.(float64))
+		index := int(v.(int64))
 		if index < 0 || len(avar) < index {
 			return nil, fmt.Errorf("Error: array out of bounds")
 		}
