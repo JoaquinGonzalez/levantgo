@@ -111,10 +111,24 @@ func NewBlock() *Block {
 }
 
 var globalFn map[string]FnCallback = map[string]FnCallback{}
-func (b *Block) findFn(idn string) (FnCallback, bool) {
-	c := globalFn[idn]
-	if c != nil {
-		return c, true
+func (b *Block) findFn(idn string) (*DeclFn, bool) {
+	v, ok := b.Decls[idn]
+	if ok {
+		if v.Type() != STMT_DECL_FN {
+			return nil, false
+		}
+		return v.(*DeclFn), true
+	}
+	pb := b.prev
+	for pb != nil {
+		v, ok := pb.Decls[idn]
+		if ok {
+			if v.Type() != STMT_DECL_FN {
+				return nil, false
+			}
+			return v.(*DeclFn), true
+		}
+		pb = pb.prev
 	}
 	return nil, false
 }
