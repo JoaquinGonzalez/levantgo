@@ -76,6 +76,13 @@ func main() {
 		fmt.Printf("%v\n", params[0])
 		return nil, nil
 	}
+	globalFn["len"] = func(params []interface{}, b *Block) (interface{}, error) {
+		if len(params) > 1 {
+			return nil, fmt.Errorf("Error: invalid param length")
+		}
+		arrayParams := params[0].([]interface{})
+		return int64(len(arrayParams)), nil
+	}
 	_, err = eval(block)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
