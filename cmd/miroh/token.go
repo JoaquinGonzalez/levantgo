@@ -32,6 +32,7 @@ const (
 	TOKEN_TYPE_IF
 	TOKEN_TYPE_ELSE
 	TOKEN_TYPE_WHILE
+	TOKEN_TYPE_DEF
 )
 
 var precedence map[int]int = map[int]int{
@@ -85,6 +86,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_ARRAYI:    "ARRAY ITEM",
 	TOKEN_TYPE_IF:        "IF",
 	TOKEN_TYPE_ELSE:      "ELSE",
+	TOKEN_TYPE_DEF:       "DEF",
 }
 
 type Token struct {
