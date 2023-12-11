@@ -232,7 +232,7 @@ func eval_while(b *Block, swhile *StmtWhile) (interface{}, error) {
 	return nil, nil
 }
 
-func eval_decl(b *Block, decl *Decl) (interface{}, error) {
+func eval_decl_var(b *Block, decl *DeclVar) (interface{}, error) {
 	val, err := eval_expr(b, decl.expr)
 	if err != nil {
 		return nil, err
@@ -242,12 +242,19 @@ func eval_decl(b *Block, decl *Decl) (interface{}, error) {
 	return val, nil
 }
 
+func eval_decl_fn(b *Block, decl *DeclFn) (interface{}, error) {
+	b.Decls[decl.idn] = decl
+	return nil, nil
+}
+
 func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 	switch stmt.Type() {
 	case STMT_EXPR:
 		return eval_expr(b, stmt.(*AstNode))
-	case STMT_DECL:
-		return eval_decl(b, stmt.(*Decl))
+	case STMT_DECL_VAR:
+		return eval_decl_var(b, stmt.(*DeclVar))
+	case STMT_DECL_FN:
+		return eval_decl_fn(b, stmt.(*DeclFn))
 	case STMT_IF:
 		return eval_if(b, stmt.(*StmtIf))
 	case STMT_WHILE:
