@@ -127,6 +127,15 @@ func lex(buff string) (*List[*Token], error) {
 			t = NewToken(TOKEN_TYPE_COMMA, ",")
 			i++
 			break
+		case '"':
+			i++
+			nl := i
+			for i < len(buff) && buff[i] != '"' { i++ }
+			if i >= len(buff) || buff[i] != '"' {
+				return nil, fmt.Errorf("Error: invalid string")
+			}
+			t = NewToken(TOKEN_TYPE_STRING, buff[nl:i])
+			i++
 		default:
 			if isnumber(c) {
 				nl := i
