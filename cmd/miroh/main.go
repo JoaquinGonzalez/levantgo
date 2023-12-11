@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 )
 
 func main() {
@@ -55,6 +56,18 @@ func main() {
 		}
 		arrayParams := params[0].([]interface{})
 		return int64(len(arrayParams)), nil
+	}
+	globalFn["concat"] = func(params []interface{}, b *Block) (interface{}, error) {
+		sb := strings.Builder{}
+		for _, p := range params {
+			switch p.(type) {
+			case string:
+				sb.WriteString(p.(string))
+			default:
+				return nil, fmt.Errorf("Error: can only concat strings")
+			}
+		}
+		return sb.String(), nil
 	}
 	_, err = eval(block)
 	if err != nil {
