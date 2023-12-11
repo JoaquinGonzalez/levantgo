@@ -26,6 +26,6 @@ fib(10);
 * ~~Implement while loops~~
 * ~~Implement arrays~~
 * ~~Implement functions~~
-* Implement strings
+* ~~Implement strings~~
 * Improve error handling
 * Improve lexical and parsing error logging
