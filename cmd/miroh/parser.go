@@ -8,6 +8,7 @@ const (
 	STMT_DECL_FN
 	STMT_IF
 	STMT_WHILE
+	STMT_RET
 )
 
 type Stmt interface {
@@ -94,6 +95,14 @@ func NewStmtWhile(condition *AstNode, block *Block) *StmtWhile {
 
 func (sw *StmtWhile) Type() int {
 	return STMT_WHILE
+}
+
+type StmtRet struct {
+	expr *AstNode
+}
+
+func (sr *StmtRet) Type() int {
+	return STMT_RET
 }
 
 type FnCallback func(params []interface{}, b *Block) (interface{}, error)
@@ -503,6 +512,20 @@ func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+func parse_ret(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	if litem.advance(1) == nil {
+		return nil, fmt.Errorf("Error: invalid syntax for ret")
+	}
+	litem, err = parse_expr(litem.advance(1))
+	if err != nil {
+		return nil, err
+	}
+	stmtret := &StmtRet{currentExpr}
+	b.Stmts = append(b.Stmts, stmtret)
+	return litem, err
+}
+
 func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	for litem != nil {
@@ -524,6 +547,11 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 			break
 		case TOKEN_TYPE_DEF:
 			litem, err = parse_def(litem, b)
+			if err != nil {
+				return nil, err
+			}
+		case TOKEN_TYPE_RET:
+			litem, err = parse_ret(litem, b)
 			if err != nil {
 				return nil, err
 			}
