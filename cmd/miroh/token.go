@@ -25,6 +25,7 @@ const (
 	TOKEN_TYPE_RSB
 	TOKEN_TYPE_COMMA
 	TOKEN_TYPE_ASSIGN
+	TOKEN_TYPE_STRING
 	TOKEN_TYPE_IDN
 	TOKEN_TYPE_FN
 	TOKEN_TYPE_ARRAY
@@ -42,6 +43,7 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_FN:        0,
 	TOKEN_TYPE_ARRAY:     0,
 	TOKEN_TYPE_ARRAYI:    0,
+	TOKEN_TYPE_STRING:    0,
 	TOKEN_TYPE_RP:        1,
 	TOKEN_TYPE_LP:        1,
 	TOKEN_TYPE_TIMES:     2,
@@ -85,6 +87,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_FN:        "FN",
 	TOKEN_TYPE_ARRAY:     "ARRAY",
 	TOKEN_TYPE_ARRAYI:    "ARRAY ITEM",
+	TOKEN_TYPE_STRING:    "STRING",
 	TOKEN_TYPE_IF:        "IF",
 	TOKEN_TYPE_ELSE:      "ELSE",
 	TOKEN_TYPE_DEF:       "DEF",
@@ -111,6 +114,8 @@ func (t *Token) String() string {
 	case TOKEN_TYPE_NUMBER:
 		fallthrough
 	case TOKEN_TYPE_IDN:
+		fallthrough
+	case TOKEN_TYPE_STRING:
 		fallthrough
 	case TOKEN_TYPE_FN:
 		return fmt.Sprintf("%s = %s", name, t.val)
