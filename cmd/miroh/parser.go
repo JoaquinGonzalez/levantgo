@@ -457,6 +457,52 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	if !peek_token(litem, 1, TOKEN_TYPE_IDN) {
+		return nil, fmt.Errorf("Error: invalid defintion syntax")
+	}
+	litem = litem.advance(1)
+	if !peek_token(litem, 1, TOKEN_TYPE_LP) {
+		return nil, fmt.Errorf("Error: invalid definition of function")
+	}
+	fidn := litem.val.val
+	litem = litem.advance(2)
+	fparams := []*Token{}
+	for litem != nil {
+		token := litem.val
+		if token.ttype == TOKEN_TYPE_RP {
+			break
+		}
+		if token.ttype != TOKEN_TYPE_IDN {
+			return nil, fmt.Errorf("Error: invalid syntax of function definition invalid parameters")
+		}
+		fparams = append(fparams, token)
+		if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
+			litem = litem.advance(1)
+			continue
+		}
+		litem = litem.advance(1)
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_RP {
+		return nil, fmt.Errorf("Error: invalid syntax of function definition missing parenthesis")
+	}
+	litem = litem.advance(1)
+	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
+		return nil, fmt.Errorf("Error: function definition missin block")
+	}
+	litem = litem.advance(1)
+	fnb := NewBlock()
+	fnb.prev = b
+	litem, err = parse_block(litem, fnb)
+	if err != nil {
+		return nil, err
+	}
+	fndecl := NewDeclFn(fidn, fnb, fparams)
+	b.Stmts = append(b.Stmts, fndecl)
+	return litem, nil
+}
+
 func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	for litem != nil {
@@ -476,6 +522,11 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				return  nil, err
 			}
 			break
+		case TOKEN_TYPE_DEF:
+			litem, err = parse_def(litem, b)
+			if err != nil {
+				return nil, err
+			}
 		case TOKEN_TYPE_IDN:
 			if peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
 				idn := litem.val.val
