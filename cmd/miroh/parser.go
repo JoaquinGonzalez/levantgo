@@ -256,6 +256,9 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				if err != nil {
 					return nil, err
 				}
+				if currentExpr == nil {
+					break
+				}
 				ftoken.params = append(ftoken.params, currentExpr)
 				if litem == nil || litem.val.ttype == TOKEN_TYPE_RP {
 					break
@@ -490,7 +493,7 @@ func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 		}
 		fparams = append(fparams, token)
 		if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
-			litem = litem.advance(1)
+			litem = litem.advance(2)
 			continue
 		}
 		litem = litem.advance(1)
