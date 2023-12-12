@@ -202,25 +202,60 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		if !ok {
 			return nil, fmt.Errorf("Error: undefined array")
 		}
-		indexExpr := expr.token.params[0]
-		v, err := eval_expr(b, indexExpr)
-		if err != nil {
-			return nil, err
-		}
-		index := int(v.(int64))
-		switch vv.(type) {
-		case string:
-			avar := vv.(string)
-			if index < 0 || len(avar) < index {
-				return nil, fmt.Errorf("Error: array out of bounds")
+		switch len(expr.token.params) {
+		case 1:
+			indexExpr := expr.token.params[0]
+			v, err := eval_expr(b, indexExpr)
+			if err != nil {
+				return nil, err
 			}
-			return avar[index], nil
+			index := int(v.(int64))
+			switch vv.(type) {
+			case string:
+				avar := vv.(string)
+				if index < 0 || len(avar) < index {
+					return nil, fmt.Errorf("Error: array out of bounds")
+				}
+				return avar[index], nil
+			default:
+				avar := vv.([]interface{})
+				if index < 0 || len(avar) < index {
+					return nil, fmt.Errorf("Error: array out of bounds")
+				}
+				return avar[index], nil
+			}
+		case 2:
+			indexLowExpr := expr.token.params[0]
+			indexLowV, err := eval_expr(b, indexLowExpr)
+			if err != nil {
+				return nil, err
+			}
+			indexHightExpr := expr.token.params[1]
+			indexHighV, err := eval_expr(b, indexHightExpr)
+			if err != nil {
+				return nil, err
+			}
+			indexLow := int(indexLowV.(int64))
+			indexHigh := int(indexHighV.(int64))
+			if indexLow < 0 || indexLow >= indexHigh {
+				return nil, fmt.Errorf("Error: invalid array index range")
+			}
+			switch vv.(type) {
+			case string:
+				avar := vv.(string)
+				if len(avar) < indexHigh {
+					return nil, fmt.Errorf("Error: array out of bounds")
+				}
+				return avar[indexLow:indexHigh], nil
+			default:
+				avar := vv.([]interface{})
+				if len(avar) < indexHigh {
+					return nil, fmt.Errorf("Error: array out of bounds")
+				}
+				return avar[indexLow:indexHigh], nil
+			}
 		default:
-			avar := vv.([]interface{})
-			if index < 0 || len(avar) < index {
-				return nil, fmt.Errorf("Error: array out of bounds")
-			}
-			return avar[index], nil
+			return nil, fmt.Errorf("Error: invalid array index")
 		}
 	case TOKEN_TYPE_STRING:
 		return expr.token.val, nil
