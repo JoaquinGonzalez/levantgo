@@ -160,8 +160,6 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 	case TOKEN_TYPE_FN:
 		if decl, ok := b.findFn(expr.token.val); ok {
 			if len(decl.params) != len(expr.token.params) {
-				fmt.Printf("len(decl.params): %v\n", len(decl.params))
-				fmt.Printf("len(expr.token.params): %v\n", len(expr.token.params))
 				return nil, fmt.Errorf("Error: invalid parameter length")
 			}
 			for i, p := range expr.token.params {
