@@ -284,6 +284,12 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				switch token.ttype {
 				case TOKEN_TYPE_RSB:
 					exit = true
+				case TOKEN_TYPE_COLON:
+					if len(aitoken.params) > 1 {
+						return nil, fmt.Errorf("Error: invalid array range index syntax")
+					}
+					aitoken.params = append(aitoken.params, currentExpr)
+					currentExpr = nil
 				case TOKEN_TYPE_IDN:
 					litem, err = parse_idn(litem)
 					if err != nil {
