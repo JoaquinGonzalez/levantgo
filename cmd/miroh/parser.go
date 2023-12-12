@@ -111,11 +111,13 @@ type Block struct {
 	Decls map[string]Decl
 	Stmts []Stmt
 	prev *Block
+	isfn bool
 }
 
 func NewBlock() *Block {
 	return &Block{
 		Decls: map[string]Decl{},
+		isfn: false,
 	}
 }
 
@@ -503,6 +505,7 @@ func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	litem = litem.advance(1)
 	fnb := NewBlock()
 	fnb.prev = b
+	fnb.isfn = true
 	litem, err = parse_block(litem, fnb)
 	if err != nil {
 		return nil, err
