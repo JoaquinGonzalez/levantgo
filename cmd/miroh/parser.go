@@ -481,17 +481,9 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
-func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
-	if !peek_token(litem, 1, TOKEN_TYPE_IDN) {
-		return nil, fmt.Errorf("Error: invalid defintion syntax")
-	}
 	litem = litem.advance(1)
-	if !peek_token(litem, 1, TOKEN_TYPE_LP) {
-		return nil, fmt.Errorf("Error: invalid definition of function")
-	}
-	fidn := litem.val.val
-	litem = litem.advance(2)
 	fparams := []*Token{}
 	for litem != nil {
 		token := litem.val
@@ -526,6 +518,65 @@ func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	fndecl := NewDeclFn(fidn, fnb, fparams)
 	b.Stmts = append(b.Stmts, fndecl)
 	return litem, nil
+}
+
+func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	dvar := &DeclVar{}
+	if peek_token(litem, 0, TOKEN_TYPE_ASSIGN) {
+		litem = litem.advance(2)
+		exit := false
+		for litem != nil {
+			token := litem.val
+			switch token.ttype {
+			case TOKEN_TYPE_COLON:
+				fallthrough
+			case TOKEN_TYPE_SC:
+				exit = true
+				break
+			case TOKEN_TYPE_LSB:
+				litem, err = parse_array(litem)
+				if err != nil {
+					return nil, err
+				}
+			}
+			if exit { break }
+			litem = litem.advance(1)
+		}
+	}
+	if peek_token(litem, 0, TOKEN_TYPE_COLON) {
+		litem = litem.advance(1)
+		if litem == nil {
+			return nil, fmt.Errorf("Error: invalid var definition syntax: missing var type")
+		}
+		switch litem.val.ttype {
+		case TOKEN_TYPE_INT:
+			dvar.vtype = VAR_TYPE_INT
+		default:
+			return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
+		}
+		litem = litem.advance(1)
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
+		return nil, fmt.Errorf("Error: invalid var definition syntax")
+	}
+	b.Decls[idn] = dvar
+	return litem, nil
+}
+
+func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	litem = litem.advance(1)
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_IDN {
+		return nil, fmt.Errorf("Error: invalid defintion syntax: missing identifier")
+	}
+	idn := litem.val.val
+	litem = litem.advance(1)
+	switch litem.val.ttype {
+	case TOKEN_TYPE_LP:
+		return parse_def_fn(idn, litem, b)
+	default:
+		return parse_def_var(idn, litem, b)
+	}
 }
 
 func parse_ret(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
