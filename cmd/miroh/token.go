@@ -19,6 +19,7 @@ const (
 	TOKEN_TYPE_GREATER
 	TOKEN_TYPE_GREATEREQ
 	TOKEN_TYPE_SC
+	TOKEN_TYPE_COLON
 	TOKEN_TYPE_LB
 	TOKEN_TYPE_RB
 	TOKEN_TYPE_LSB
@@ -78,6 +79,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_GREATER:   ">",
 	TOKEN_TYPE_GREATEREQ: ">=",
 	TOKEN_TYPE_SC:        ";",
+	TOKEN_TYPE_COLON:     ":",
 	TOKEN_TYPE_LB:        "{",
 	TOKEN_TYPE_RB:        "}",
 	TOKEN_TYPE_LSB:       "[",
