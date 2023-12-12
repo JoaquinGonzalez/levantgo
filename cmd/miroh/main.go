@@ -1,7 +1,7 @@
 package main
 
 import (
-	//"bufio"
+	"bufio"
 	"fmt"
 	"io"
 	"math"
@@ -54,8 +54,13 @@ func main() {
 		if len(params) > 1 {
 			return nil, fmt.Errorf("Error: invalid param length")
 		}
-		arrayParams := params[0].([]interface{})
-		return int64(len(arrayParams)), nil
+		p := params[0]
+		switch p.(type) {
+		case string:
+			return int64(len(p.(string))), nil
+		default:
+			return int64(len(p.([]interface{}))), nil
+		}
 	}
 	globalFn["concat"] = func(params []interface{}, b *Block) (interface{}, error) {
 		sb := strings.Builder{}
