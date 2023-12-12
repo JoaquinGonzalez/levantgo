@@ -9,6 +9,9 @@ const (
 	STMT_IF
 	STMT_WHILE
 	STMT_RET
+
+	VAR_TYPE_AUTO = iota
+	VAR_TYPE_INT
 )
 
 type Stmt interface {
@@ -24,6 +27,7 @@ type DeclVar struct {
 	idn  string
 	expr *AstNode
 	val  interface{}
+	vtype int
 }
 
 func NewDeclVar(idn string, expr *AstNode) *DeclVar {
