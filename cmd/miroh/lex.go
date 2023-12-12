@@ -7,7 +7,7 @@ import (
 func lex(buff string) (*List[*Token], error) {
 	tokens := NewList[*Token]()
 	isidn := func(c byte) bool {
-		return c >= 65 && c <= 90 || c >= 97 && c <= 122
+		return c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95
 	}
 	isnumber := func(c byte) bool {
 		return c >= 48 && c <= 57
