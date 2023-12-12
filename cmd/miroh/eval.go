@@ -257,7 +257,7 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		default:
 			return nil, fmt.Errorf("Error: invalid array index")
 		}
-	case TOKEN_TYPE_STRING:
+	case TOKEN_TYPE_STRINGVAL:
 		return expr.token.val, nil
 	default:
 		return 0, fmt.Errorf("Error: cannot evaluate token: %s", expr.token)
