@@ -74,6 +74,20 @@ func main() {
 		}
 		return sb.String(), nil
 	}
+	globalFn["input"] = func(params []interface{}, b *Block) (interface{}, error) {
+		if len(params) > 0 {
+			switch params[0].(type) {
+			case string:
+				fmt.Print(params[0].(string))
+			}
+		}
+		r := bufio.NewReader(os.Stdin)
+		input, err := r.ReadString('\n')
+		if err != nil {
+			return nil, err
+		}
+		return input[:len(input)-1], nil
+	}
 	_, err = eval(block)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.Error())
