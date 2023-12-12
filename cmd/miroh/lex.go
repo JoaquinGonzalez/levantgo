@@ -169,6 +169,8 @@ func lex(buff string) (*List[*Token], error) {
 					t = NewToken(TOKEN_TYPE_DEF, val)
 				case "ret":
 					t = NewToken(TOKEN_TYPE_RET, val)
+				case "int":
+					t = NewToken(TOKEN_TYPE_INT, val)
 				default:
 					t = NewToken(TOKEN_TYPE_IDN, val)
 				}
