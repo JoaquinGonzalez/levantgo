@@ -134,7 +134,7 @@ func lex(buff string) (*List[*Token], error) {
 			if i >= len(buff) || buff[i] != '"' {
 				return nil, fmt.Errorf("Error: invalid string")
 			}
-			t = NewToken(TOKEN_TYPE_STRING, buff[nl:i])
+			t = NewToken(TOKEN_TYPE_STRINGVAL, buff[nl:i])
 			i++
 		case ':':
 			t = NewToken(TOKEN_TYPE_COLON, ":")
