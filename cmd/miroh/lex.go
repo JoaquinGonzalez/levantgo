@@ -139,6 +139,14 @@ func lex(buff string) (*List[*Token], error) {
 		case ':':
 			t = NewToken(TOKEN_TYPE_COLON, ":")
 			i++
+		case '`':
+			i++
+			for i < len(buff) && buff[i] != '`' { i++ }
+			if i >= len(buff) || buff[i] != '`' {
+				return nil, fmt.Errorf("Error: invalid comment")
+			}
+			i++
+			continue
 		default:
 			if isnumber(c) {
 				nl := i
