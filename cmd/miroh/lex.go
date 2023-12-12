@@ -136,6 +136,9 @@ func lex(buff string) (*List[*Token], error) {
 			}
 			t = NewToken(TOKEN_TYPE_STRING, buff[nl:i])
 			i++
+		case ':':
+			t = NewToken(TOKEN_TYPE_COLON, ":")
+			i++
 		default:
 			if isnumber(c) {
 				nl := i
