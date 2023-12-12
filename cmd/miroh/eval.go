@@ -336,13 +336,20 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 	}
 }
 
+var ret interface{}
 func eval(b *Block) (interface{}, error) {
 	for _, stmt := range b.Stmts {
+		if b.isfn && ret != nil {
+			tmp := ret
+			ret = nil
+			return tmp, nil
+		}
 		res, err := eval_stmt(b, stmt)
 		if err != nil {
 			return nil, err
 		}
 		if stmt.Type() == STMT_RET {
+			ret = res
 			return res, nil
 		}
 	}
