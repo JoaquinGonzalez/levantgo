@@ -667,6 +667,18 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				b.Stmts = append(b.Stmts, stmt)
 				break
 			}
+			if peek_token(litem, 1, TOKEN_TYPE_DEFOP) {
+				idn := litem.val.val
+				litem, err = parse_expr(litem.advance(2))
+				if err != nil {
+					return nil, err
+				}
+				dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
+				stmt := NewStmtAssign(idn, currentExpr)
+				b.Stmts = append(b.Stmts, dvar)
+				b.Stmts = append(b.Stmts, stmt)
+				break
+			}
 			fallthrough
 		default:
 			litem, err = parse_expr(litem)
