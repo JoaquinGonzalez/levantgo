@@ -137,8 +137,13 @@ func lex(buff string) (*List[*Token], error) {
 			t = NewToken(TOKEN_TYPE_STRINGVAL, buff[nl:i])
 			i++
 		case ':':
-			t = NewToken(TOKEN_TYPE_COLON, ":")
 			i++
+			if i < len(buff) && buff[i] == '=' {
+				t = NewToken(TOKEN_TYPE_DEFOP, ":=")
+				i++
+			} else {
+				t = NewToken(TOKEN_TYPE_COLON, ":")
+			}
 		case '`':
 			i++
 			for i < len(buff) && buff[i] != '`' { i++ }
