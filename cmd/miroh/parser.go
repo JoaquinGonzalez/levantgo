@@ -9,6 +9,7 @@ const (
 	STMT_IF
 	STMT_WHILE
 	STMT_RET
+	STMT_ASSIGN
 
 	VAR_TYPE_AUTO = iota
 	VAR_TYPE_INT
@@ -65,6 +66,22 @@ func (d *DeclFn) Idn() string {
 
 func (d *DeclFn) Type() int {
 	return STMT_DECL_FN
+}
+
+type StmtAssign struct {
+	idn string
+	expr *AstNode
+}
+
+func NewStmtAssign(idn string, expr *AstNode) *StmtAssign {
+	return &StmtAssign{
+		idn: idn,
+		expr: expr,
+	}
+}
+
+func (sva *StmtAssign) Type() int {
+	return STMT_ASSIGN
 }
 
 type StmtIf struct {
@@ -172,17 +189,19 @@ func (b *Block) findVar(idn string) (interface{}, bool) {
 	return nil, false
 }
 
-func (b *Block) assignVar(idn string, decl *DeclVar) {
-	pb := b.prev
+func (b *Block) assignVar(idn string, val interface{}) error {
+	pb := b
 	for pb != nil {
-		_, ok := pb.Decls[idn]
+		d, ok := pb.Decls[idn]
 		if ok {
-			pb.Decls[idn] = decl
-			return
+			dvar := d.(*DeclVar)
+			dvar.val = val
+			return nil
 		}
 		pb = pb.prev
 	}
-	b.Decls[idn] = decl
+	return fmt.Errorf("Error: undefined variable: %s", idn)
+}
 }
 
 func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
@@ -629,8 +648,8 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				if err != nil {
 					return nil, err
 				}
-				d := NewDeclVar(idn, currentExpr)
-				b.Stmts = append(b.Stmts, d)
+				stmt := NewStmtAssign(idn, currentExpr)
+				b.Stmts = append(b.Stmts, stmt)
 				break
 			}
 			fallthrough
