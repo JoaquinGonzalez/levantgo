@@ -26,6 +26,7 @@ const (
 	TOKEN_TYPE_RSB
 	TOKEN_TYPE_COMMA
 	TOKEN_TYPE_ASSIGN
+	TOKEN_TYPE_DEFOP
 	TOKEN_TYPE_BQ
 	TOKEN_TYPE_STRINGVAL
 	TOKEN_TYPE_IDN
@@ -87,6 +88,8 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_LSB:       "[",
 	TOKEN_TYPE_RSB:       "]",
 	TOKEN_TYPE_COMMA:     ",",
+	TOKEN_TYPE_ASSIGN:    "=",
+	TOKEN_TYPE_DEFOP:     ":=",
 	TOKEN_TYPE_BQ:        "`",
 	TOKEN_TYPE_IDN:       "IDN",
 	TOKEN_TYPE_FN:        "FN",
