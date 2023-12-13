@@ -26,15 +26,14 @@ type Decl interface {
 
 type DeclVar struct {
 	idn  string
-	expr *AstNode
 	val  interface{}
 	vtype int
 }
 
-func NewDeclVar(idn string, expr *AstNode) *DeclVar {
+func NewDeclVar(idn string, vtype int) *DeclVar {
 	return &DeclVar{
 		idn: idn,
-		expr: expr,
+		vtype: vtype,
 	}
 }
 
@@ -48,14 +47,14 @@ func (d *DeclVar) Type() int {
 
 type DeclFn struct {
 	idn string
-	params []*Token
+	params []*DeclVar
 	block *Block
 }
 
-func NewDeclFn(idn string, b *Block, params []*Token) *DeclFn {
+func NewDeclFn(idn string, b *Block) *DeclFn {
 	return &DeclFn{
 		idn: idn,
-		params: params,
+		params: []*DeclVar{},
 		block: b,
 	}
 }
@@ -202,6 +201,18 @@ func (b *Block) assignVar(idn string, val interface{}) error {
 	}
 	return fmt.Errorf("Error: undefined variable: %s", idn)
 }
+
+func (b *Block) defineVar(decl *DeclVar) error {
+	pb := b
+	if pb != nil {
+		_, ok := pb.Decls[decl.idn]
+		if ok {
+			return fmt.Errorf("Error: variable already defined: %s", decl.idn)
+		}
+		pb = pb.prev
+	}
+	b.Decls[decl.idn] = decl
+	return nil
 }
 
 func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
@@ -503,7 +514,7 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	litem = litem.advance(1)
-	fparams := []*Token{}
+	tparams := []*Token{}
 	for litem != nil {
 		token := litem.val
 		if token.ttype == TOKEN_TYPE_RP {
@@ -512,7 +523,7 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		if token.ttype != TOKEN_TYPE_IDN {
 			return nil, fmt.Errorf("Error: invalid syntax of function definition invalid parameters")
 		}
-		fparams = append(fparams, token)
+		tparams = append(tparams, token)
 		if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
 			litem = litem.advance(2)
 			continue
@@ -534,14 +545,18 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	if err != nil {
 		return nil, err
 	}
-	fndecl := NewDeclFn(fidn, fnb, fparams)
+	fndecl := NewDeclFn(fidn, fnb)
+	for _, t := range tparams {
+		dvar := NewDeclVar(t.val, VAR_TYPE_AUTO)
+		fndecl.params = append(fndecl.params, dvar)
+	}
 	b.Stmts = append(b.Stmts, fndecl)
 	return litem, nil
 }
 
 func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
-	dvar := &DeclVar{}
+	dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
 	if peek_token(litem, 0, TOKEN_TYPE_ASSIGN) {
 		litem = litem.advance(2)
 		exit := false
@@ -579,7 +594,7 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
 		return nil, fmt.Errorf("Error: invalid var definition syntax")
 	}
-	b.Decls[idn] = dvar
+	b.Stmts = append(b.Stmts, dvar)
 	return litem, nil
 }
 
