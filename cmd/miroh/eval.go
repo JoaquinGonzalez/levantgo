@@ -309,6 +309,14 @@ func eval_decl_fn(b *Block, decl *DeclFn) (interface{}, error) {
 	return nil, nil
 }
 
+func eval_assign(b *Block, stmt *StmtAssign) (interface{}, error) {
+	v, err := eval_expr(b, stmt.expr)
+	if err != nil {
+		return nil, err
+	}
+	return v, b.assignVar(stmt.idn, v)
+}
+
 func eval_ret(b *Block, stmt *StmtRet) (interface{}, error) {
 	v, err := eval_expr(b, stmt.expr)
 	if err != nil {
@@ -325,6 +333,8 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 		return eval_decl_var(b, stmt.(*DeclVar))
 	case STMT_DECL_FN:
 		return eval_decl_fn(b, stmt.(*DeclFn))
+	case STMT_ASSIGN:
+		return eval_assign(b, stmt.(*StmtAssign))
 	case STMT_IF:
 		return eval_if(b, stmt.(*StmtIf))
 	case STMT_WHILE:
