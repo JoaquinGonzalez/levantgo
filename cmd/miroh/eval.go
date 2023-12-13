@@ -167,10 +167,9 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 				if err != nil {
 					return nil, err
 				}
-				idn := decl.params[i].val
-				vdecl := NewDeclVar(idn, p)
-				vdecl.val = v
-				decl.block.assignVar(idn, vdecl)
+				dvar := decl.params[i]
+				decl.block.defineVar(dvar)
+				decl.block.assignVar(dvar.idn, v)
 			}
 			return eval(decl.block)
 		}
@@ -295,13 +294,7 @@ func eval_while(b *Block, swhile *StmtWhile) (interface{}, error) {
 }
 
 func eval_decl_var(b *Block, decl *DeclVar) (interface{}, error) {
-	val, err := eval_expr(b, decl.expr)
-	if err != nil {
-		return nil, err
-	}
-	decl.val = val
-	b.assignVar(decl.idn, decl)
-	return val, nil
+	return nil, b.defineVar(decl)
 }
 
 func eval_decl_fn(b *Block, decl *DeclFn) (interface{}, error) {
