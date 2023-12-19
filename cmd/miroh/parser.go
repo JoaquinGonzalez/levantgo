@@ -10,6 +10,7 @@ const (
 	STMT_WHILE
 	STMT_RET
 	STMT_ASSIGN
+	STMT_DEFOP
 
 	VAR_TYPE_AUTO = iota
 	VAR_TYPE_INT
@@ -123,6 +124,18 @@ type StmtRet struct {
 
 func (sr *StmtRet) Type() int {
 	return STMT_RET
+}
+
+type StmtDefOp struct {
+	idn      string
+	vtype    int
+	expr     *AstNode
+	defined  bool
+	inloop   bool
+}
+
+func (s *StmtDefOp) Type() int {
+	return STMT_DEFOP
 }
 
 type FnCallback func(params []interface{}, b *Block) (interface{}, error)
@@ -490,6 +503,7 @@ func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+var inloop = false
 func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	litem, err = parse_expr(litem.advance(1))
@@ -499,6 +513,7 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
 		return nil, fmt.Errorf("Error: invalid while syntax")
 	}
+	inloop = true
 	condition := currentExpr
 	whileb := NewBlock()
 	whileb.prev = b
@@ -506,6 +521,7 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	if err != nil {
 		return nil, err
 	}
+	inloop = false
 	whilestmt := NewStmtWhile(condition, whileb)
 	b.Stmts = append(b.Stmts, whilestmt)
 	return litem, nil
@@ -673,9 +689,7 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				if err != nil {
 					return nil, err
 				}
-				dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
-				stmt := NewStmtAssign(idn, currentExpr)
-				b.Stmts = append(b.Stmts, dvar)
+				stmt := &StmtDefOp{idn, VAR_TYPE_AUTO, currentExpr, false, inloop}
 				b.Stmts = append(b.Stmts, stmt)
 				break
 			}
