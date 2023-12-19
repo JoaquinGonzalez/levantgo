@@ -310,6 +310,27 @@ func eval_assign(b *Block, stmt *StmtAssign) (interface{}, error) {
 	return v, b.assignVar(stmt.idn, v)
 }
 
+func eval_defop(b *Block, stmt *StmtDefOp) (interface{}, error) {
+	v, err := eval_expr(b, stmt.expr)
+	if err != nil {
+		return nil, err
+	}
+	if !stmt.defined {
+		if err = b.defineVar(&DeclVar{stmt.idn, stmt.expr, stmt.vtype}); err != nil {
+			return nil, err
+		}
+		stmt.defined = true
+	} else {
+		if !stmt.inloop {
+			return nil, fmt.Errorf("Error: var already defined in loop: %s", stmt.idn)
+		}
+	}
+	if err = b.assignVar(stmt.idn, v); err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
 func eval_ret(b *Block, stmt *StmtRet) (interface{}, error) {
 	v, err := eval_expr(b, stmt.expr)
 	if err != nil {
@@ -328,6 +349,8 @@ func eval_stmt(b *Block, stmt Stmt) (interface{}, error) {
 		return eval_decl_fn(b, stmt.(*DeclFn))
 	case STMT_ASSIGN:
 		return eval_assign(b, stmt.(*StmtAssign))
+	case STMT_DEFOP:
+		return eval_defop(b, stmt.(*StmtDefOp))
 	case STMT_IF:
 		return eval_if(b, stmt.(*StmtIf))
 	case STMT_WHILE:
