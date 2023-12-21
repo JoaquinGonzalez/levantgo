@@ -162,14 +162,21 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 			if len(decl.params) != len(expr.token.params) {
 				return nil, fmt.Errorf("Error: invalid parameter length")
 			}
+			for k := range decl.block.Decls {
+				delete(decl.block.Decls, k)
+			}
 			for i, p := range expr.token.params {
 				v, err := eval_expr(b, p)
 				if err != nil {
 					return nil, err
 				}
 				dvar := decl.params[i]
-				decl.block.defineVar(dvar)
-				decl.block.assignVar(dvar.idn, v)
+				if err = decl.block.defineVar(dvar); err != nil {
+					return nil, err
+				}
+				if err = decl.block.assignVar(dvar.idn, v); err != nil {
+					return nil, err
+				}
 			}
 			return eval(decl.block)
 		}
@@ -322,7 +329,7 @@ func eval_defop(b *Block, stmt *StmtDefOp) (interface{}, error) {
 		stmt.defined = true
 	} else {
 		if !stmt.inloop {
-			return nil, fmt.Errorf("Error: var already defined in loop: %s", stmt.idn)
+			return nil, fmt.Errorf("Error: var already defined: %s", stmt.idn)
 		}
 	}
 	if err = b.assignVar(stmt.idn, v); err != nil {
