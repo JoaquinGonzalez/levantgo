@@ -70,6 +70,7 @@ func gen_expr(expr *AstNode, b *Block) error {
 		text.WriteString("\tadd %ebx, %eax\n")
 		return nil
 	case TOKEN_TYPE_MINUS:
+		registers[ACC] = false
 		if err := gen_expr(expr.left, b); err != nil {
 			return err
 		}
@@ -90,6 +91,7 @@ func gen_expr(expr *AstNode, b *Block) error {
 		text.WriteString("\tsub %ebx, %eax\n")
 		return nil
 	case TOKEN_TYPE_TIMES:
+		registers[ACC] = false
 		if err := gen_expr(expr.left, b); err != nil {
 			return err
 		}
@@ -110,6 +112,7 @@ func gen_expr(expr *AstNode, b *Block) error {
 		text.WriteString("\timul %ebx\n")
 		return nil
 	case TOKEN_TYPE_DIV:
+		registers[ACC] = false
 		if err := gen_expr(expr.left, b); err != nil {
 			return err
 		}
@@ -138,6 +141,7 @@ func gen_expr(expr *AstNode, b *Block) error {
 		}
 		return nil
 	case TOKEN_TYPE_EQ:
+		registers[ACC] = false
 		if err := gen_expr(expr.left, b); err != nil {
 			return err
 		}
