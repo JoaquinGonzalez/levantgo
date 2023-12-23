@@ -61,8 +61,8 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_EQ:        4,
 	TOKEN_TYPE_NOTEQ:     4,
 	TOKEN_TYPE_AND:       5,
-	TOKEN_TYPE_OR:        5,
-	TOKEN_TYPE_ASSIGN:    6,
+	TOKEN_TYPE_OR:        6,
+	TOKEN_TYPE_ASSIGN:    7,
 }
 
 var tokennames map[int]string = map[int]string{
