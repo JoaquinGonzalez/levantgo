@@ -23,8 +23,6 @@ var registers map[int]bool = map[int]bool{
 	X: false,
 }
 
-var inif = false
-var labelc = 0
 func gen_expr(expr *AstNode, b *Block) error {
 	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
@@ -140,21 +138,6 @@ func gen_expr(expr *AstNode, b *Block) error {
 			return err
 		}
 		return nil
-	case TOKEN_TYPE_EQ:
-		registers[ACC] = false
-		if err := gen_expr(expr.left, b); err != nil {
-			return err
-		}
-		if !registers[X] {
-			registers[ACC] = false
-		}
-		registers[X] = false
-		if err := gen_expr(expr.right, b); err != nil {
-			return err
-		}
-		text.WriteString("\tcmp %ebx, %eax\n")
-		text.WriteString(fmt.Sprintf("\tje L%d\n", labelc))
-		return nil
 	case TOKEN_TYPE_FN:
 		if _, ok := b.findFn(expr.token.val); ok {
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
@@ -163,6 +146,86 @@ func gen_expr(expr *AstNode, b *Block) error {
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
 	default:
 		return fmt.Errorf("Error: unrecognized expr")
+	}
+}
+
+func gen_branch(expr *AstNode, b *Block, and, or bool) error {
+	switch expr.token.ttype {
+	case TOKEN_TYPE_EQ:
+		registers[ACC] = false
+		if err := gen_expr(expr.left, b); err != nil {
+			return err
+		}
+		beg := false
+		if !registers[X] {
+			text.WriteString("\tpushl %eax\n")
+			registers[ACC] = false
+			beg = true
+		}
+		registers[X] = false
+		if err := gen_expr(expr.right, b); err != nil {
+			return err
+		}
+		if beg {
+			text.WriteString("\tmovl %eax, %ebx\n")
+			text.WriteString("\tpopl %eax\n")
+		}
+		text.WriteString("\tcmp %ebx, %eax\n")
+		if !and && !or {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", elselabel))
+		}
+		return nil
+	case TOKEN_TYPE_AND:
+		if err := gen_branch(expr.left, b, true, or); err != nil {
+			return err
+		}
+		if or {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", labelc))
+		} else {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", elselabel))
+		}
+		if err := gen_branch(expr.right, b, true, or); err != nil {
+			return err
+		}
+		if or && !and {
+			text.WriteString(fmt.Sprintf("\tje L%d\n", iflabel))
+		} else if !and && !or {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", elselabel))
+		}
+		return nil
+	case TOKEN_TYPE_OR:
+		if err := gen_branch(expr.left, b, and, true); err != nil {
+			return err
+		}
+		if expr.left.token.ttype == TOKEN_TYPE_AND || expr.right.token.ttype == TOKEN_TYPE_OR {
+			text.WriteString(fmt.Sprintf("L%d:\n", labelc))
+			labelc++
+		} else {
+			if !or && expr.right.token.ttype == TOKEN_TYPE_AND {
+				if expr.left.token.ttype == TOKEN_TYPE_OR && expr.left.right.token.ttype != TOKEN_TYPE_AND {
+					text.WriteString(fmt.Sprintf("\tje L%d\n", iflabel))
+				}
+				// FIXME it shouldn't print the label when the previous expression is not and
+				text.WriteString(fmt.Sprintf("L%d:\n", labelc))
+				labelc++
+			} else {
+				if expr.left.right.token.ttype == TOKEN_TYPE_AND {
+					text.WriteString(fmt.Sprintf("L%d:\n", labelc))
+					labelc++
+				} else {
+					text.WriteString(fmt.Sprintf("\tje L%d\n", iflabel))
+				}
+			}
+		}
+		if err := gen_branch(expr.right, b, and, or || (expr.left.token.ttype != TOKEN_TYPE_AND && expr.right.token.ttype != TOKEN_TYPE_AND)); err != nil {
+			return err
+		}
+		if !and && !or && expr.left.token.ttype != TOKEN_TYPE_AND && expr.right.token.ttype != TOKEN_TYPE_AND {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", elselabel))
+		}
+		return nil
+	default:
+		return fmt.Errorf("Error: no branch token")
 	}
 }
 
@@ -196,15 +259,23 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 	return nil
 }
 
+var labelc = 0
+var elselabel = 0
+var iflabel = 0
 func gen_if(stmt *StmtIf, b *Block) error {
+	iflabel = labelc
 	labelc++
-	inif = true
-	if err := gen_expr(stmt.condition, b); err != nil {
+	elselabel = labelc
+	labelc++
+	if err := gen_branch(stmt.condition, b, false, false); err != nil {
 		return err
 	}
-	text.WriteString(fmt.Sprintf("L%d:\n", labelc))
-	inif = false
-	return gen_block(stmt.block)
+	text.WriteString(fmt.Sprintf("L%d:\n", iflabel))
+	if err := gen_block(stmt.block); err != nil {
+		return err
+	}
+	text.WriteString(fmt.Sprintf("L%d:\n", elselabel))
+	return nil
 }
 
 func gen_stmt(stmt Stmt, b *Block) error {
