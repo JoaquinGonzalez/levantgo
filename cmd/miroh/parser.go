@@ -566,7 +566,7 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	for i, t := range tparams {
 		dvar := NewDeclVar(t.val, VAR_TYPE_AUTO)
 		dvar.fnparam = true
-		dvar.fnparami = i
+		dvar.fnparami = len(tparams) - i
 		fndecl.params = append(fndecl.params, dvar)
 	}
 	b.Stmts = append(b.Stmts, fndecl)
