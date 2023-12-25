@@ -30,6 +30,8 @@ type DeclVar struct {
 	idn  string
 	val  interface{}
 	vtype int
+	fnparam bool
+	fnparami int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
@@ -561,8 +563,10 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		return nil, err
 	}
 	fndecl := NewDeclFn(fidn, fnb)
-	for _, t := range tparams {
+	for i, t := range tparams {
 		dvar := NewDeclVar(t.val, VAR_TYPE_AUTO)
+		dvar.fnparam = true
+		dvar.fnparami = i
 		fndecl.params = append(fndecl.params, dvar)
 	}
 	b.Stmts = append(b.Stmts, fndecl)
