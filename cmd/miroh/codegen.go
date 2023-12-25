@@ -35,13 +35,35 @@ func gen_expr(expr *AstNode, b *Block) error {
 		}
 		return nil
 	case TOKEN_TYPE_IDN:
-		if _, ok := b.findVar(expr.token.val); ok {
-			if !registers[ACC] {
-				text.WriteString(fmt.Sprintf("\tmovl %s, %%eax\n", expr.token.val))
-				registers[ACC] = true
-			} else if !registers[X] {
-				text.WriteString(fmt.Sprintf("\tmovl %s, %%ebx\n", expr.token.val))
-				registers[X] = true
+		if vardecl, ok := b.findVar(expr.token.val); ok {
+			if vardecl.fnparam {
+				basei := 8
+				if !registers[ACC] {
+					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%eax\n", basei * (vardecl.fnparami + 1)))
+					registers[ACC] = true
+				} else if !registers[X] {
+					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%ebx\n", basei * (vardecl.fnparami + 1)))
+					registers[X] = true
+				}
+			} else {
+				switch vardecl.vtype {
+				case VAR_TYPE_STRING:
+					if !registers[ACC] {
+						text.WriteString(fmt.Sprintf("\tlea %s, %%eax\n", expr.token.val))
+						registers[ACC] = true
+					} else if !registers[X] {
+						text.WriteString(fmt.Sprintf("\tlea %s, %%ebx\n", expr.token.val))
+						registers[X] = true
+					}
+				case VAR_TYPE_INT:
+					if !registers[ACC] {
+						text.WriteString(fmt.Sprintf("\tmovl %s, %%eax\n", expr.token.val))
+						registers[ACC] = true
+					} else if !registers[X] {
+						text.WriteString(fmt.Sprintf("\tmovl %s, %%ebx\n", expr.token.val))
+						registers[X] = true
+					}
+				}
 			}
 			return nil
 		}
@@ -140,11 +162,39 @@ func gen_expr(expr *AstNode, b *Block) error {
 		return nil
 	case TOKEN_TYPE_FN:
 		if _, ok := b.findFn(expr.token.val); ok {
+			for _, param := range expr.token.params {
+				if err := gen_expr(param, b); err != nil {
+					return err
+				}
+				if registers[X] {
+					text.WriteString("\tpushl %ebx\n")
+				} else {
+					text.WriteString("\tpushl %eax\n")
+				}
+			}
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
+			plen := len(expr.token.params)
+			if plen > 0 {
+				text.WriteString(fmt.Sprintf("\taddl $%d, %%esp\n", 4 * plen))
+			}
 			return nil
 		}
 		if _, ok := globalFn[expr.token.val]; ok {
+			for _, param := range expr.token.params {
+				if err := gen_expr(param, b); err != nil {
+					return err
+				}
+				if registers[X] {
+					text.WriteString("\tpushl %ebx\n")
+				} else {
+					text.WriteString("\tpushl %eax\n")
+				}
+			}
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
+			plen := len(expr.token.params)
+			if plen > 0 {
+				text.WriteString(fmt.Sprintf("\taddl $%d, %%esp\n", 4 * plen))
+			}
 			return nil
 		}
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
@@ -235,15 +285,21 @@ func gen_branch(expr *AstNode, b *Block, and, or bool) error {
 	}
 }
 
-func gen_fn(stmt *DeclFn, b *Block) error {
-	text.WriteString(fmt.Sprintf("\t.globl %s\n", stmt.idn))
-	text.WriteString(fmt.Sprintf("\t.type %s, @function\n", stmt.idn))
-	text.WriteString(fmt.Sprintf("%s:\n", stmt.idn))
-	if err := gen_block(stmt.block); err != nil {
+func gen_fn(decl *DeclFn, b *Block) error {
+	text.WriteString(fmt.Sprintf("\t.globl %s\n", decl.idn))
+	text.WriteString(fmt.Sprintf("\t.type %s, @function\n", decl.idn))
+	text.WriteString(fmt.Sprintf("%s:\n", decl.idn))
+	text.WriteString("\tpushl %ebp\n")
+	text.WriteString("\tmovl %esp, %ebp\n")
+	for _, fnparam := range decl.params {
+		b.defineVar(fnparam)
+	}
+	if err := gen_block(decl.block); err != nil {
 		return err
 	}
+	text.WriteString("\tpopl %ebp\n")
 	text.WriteString("\tret\n")
-	b.Decls[stmt.idn] = stmt
+	b.Decls[decl.idn] = decl
 	return nil
 }
 
