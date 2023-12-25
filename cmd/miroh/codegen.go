@@ -326,6 +326,11 @@ func gen_var(decl *DeclVar, b *Block) error {
 	}
 }
 
+func gen_struct(decl *DeclStruct, b *Block) error {
+	bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, decl.calc_size()))
+	return nil
+}
+
 func gen_assign(stmt *StmtAssign, b *Block) error {
 	if vardecl, ok := b.findVar(stmt.idn); ok {
 		switch vardecl.vtype {
@@ -383,6 +388,8 @@ func gen_stmt(stmt Stmt, b *Block) error {
 		return gen_fn(stmt.(*DeclFn), b)
 	case STMT_DECL_VAR:
 		return gen_var(stmt.(*DeclVar), b)
+	case STMT_DECL_STRUCT:
+		return gen_struct(stmt.(*DeclStruct), b)
 	case STMT_ASSIGN:
 		return gen_assign(stmt.(*StmtAssign), b)
 	case STMT_IF:
@@ -402,12 +409,14 @@ func gen_block(b *Block) error {
 }
 
 var data strings.Builder
+var bss strings.Builder
 var text strings.Builder
 func gen(b *Block) (string, error) {
 	data.WriteString("\t.data\n")
+	bss.WriteString("\t.bss\n")
 	text.WriteString("\t.text\n")
 	if err := gen_block(b); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%s\n%s", text.String(), data.String()), nil
+	return fmt.Sprintf("%s\n%s\n%s", text.String(), data.String(), bss.String()), nil
 }
