@@ -144,6 +144,8 @@ func gen_expr(expr *AstNode, b *Block) error {
 			return nil
 		}
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
+	case TOKEN_TYPE_STRINGVAL:
+		return fmt.Errorf("error: cannot assign string literals to variables")
 	default:
 		return fmt.Errorf("Error: unrecognized expr")
 	}
@@ -243,20 +245,45 @@ func gen_fn(stmt *DeclFn, b *Block) error {
 
 func gen_var(decl *DeclVar, b *Block) error {
 	b.defineVar(decl)
-	data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
-	return nil
+	switch decl.vtype {
+	case VAR_TYPE_INT:
+		data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
+		return nil
+	case VAR_TYPE_STRING:
+		return nil
+	default:
+		return fmt.Errorf("Error: unrecoginized variable type")
+	}
 }
 
 func gen_assign(stmt *StmtAssign, b *Block) error {
-	if err := gen_expr(stmt.expr, b); err != nil {
-		return err
+	if vardecl, ok := b.findVar(stmt.idn); ok {
+		switch vardecl.vtype {
+		case VAR_TYPE_INT:
+			if err := gen_expr(stmt.expr, b); err != nil {
+				return err
+			}
+			if registers[X] {
+				text.WriteString(fmt.Sprintf("\tmovl %%ebx, %s\n", stmt.idn))
+			} else {
+				text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
+			}
+			return nil
+		case VAR_TYPE_STRING:
+			if b.prev != nil {
+				return fmt.Errorf("Error: can only assign strings to global variables")
+			}
+			if vardecl.val != nil {
+				return fmt.Errorf("Error: string variable already assigned")
+			}
+			vardecl.val = stmt.expr.token.val;
+			data.WriteString(fmt.Sprintf("%s:\t.string \"%s\"\n", stmt.idn, stmt.expr.token.val))
+			return nil
+		default:
+			return fmt.Errorf("Error: invalid type of variable: %s", stmt.idn)
+		}
 	}
-	if registers[X] {
-		text.WriteString(fmt.Sprintf("\tmovl %%ebx, %s\n", stmt.idn))
-	} else {
-		text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
-	}
-	return nil
+	return fmt.Errorf("Error: cannot find variable: %s", stmt.idn)
 }
 
 var labelc = 0
