@@ -204,10 +204,11 @@ func eval_expr(b *Block, expr *AstNode) (interface{}, error) {
 		return eparams, nil
 	case TOKEN_TYPE_ARRAYI:
 		idn := expr.token.val
-		vv, ok := b.findVar(idn)
+		vdecl, ok := b.findVar(idn)
 		if !ok {
 			return nil, fmt.Errorf("Error: undefined array")
 		}
+		vv := vdecl.val
 		switch len(expr.token.params) {
 		case 1:
 			indexExpr := expr.token.params[0]
