@@ -80,6 +80,19 @@ type DeclStruct struct {
 	properties map[string]*DeclVar
 }
 
+func (d *DeclStruct) calc_size() int {
+	s := 0
+	for _, prop := range d.properties {
+		switch prop.vtype {
+		case VAR_TYPE_INT:
+			fallthrough
+		case VAR_TYPE_STRING:
+			s += 4
+		}
+	}
+	return s
+}
+
 func (d *DeclStruct) Idn() string {
 	return d.idn
 }
