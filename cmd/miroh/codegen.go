@@ -23,6 +23,7 @@ var registers map[int]bool = map[int]bool{
 	X: false,
 }
 
+var slabelc = 0
 func gen_expr(expr *AstNode, b *Block) error {
 	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
@@ -199,7 +200,16 @@ func gen_expr(expr *AstNode, b *Block) error {
 		}
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
 	case TOKEN_TYPE_STRINGVAL:
-		return fmt.Errorf("error: cannot assign string literals to variables")
+		if !registers[ACC] {
+			text.WriteString(fmt.Sprintf("\tlea S%d, %%eax\n", labelc))
+			registers[ACC] = true
+		} else if !registers[X] {
+			text.WriteString(fmt.Sprintf("\tlea S%d, %%ebx\n", labelc))
+			registers[X] = true
+		}
+		data.WriteString(fmt.Sprintf("S%d:\t.string \"%s\"\n", slabelc, expr.token.val))
+		slabelc++
+		return nil
 	default:
 		return fmt.Errorf("Error: unrecognized expr")
 	}
