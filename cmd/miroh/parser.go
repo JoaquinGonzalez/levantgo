@@ -178,14 +178,13 @@ func (b *Block) findFn(idn string) (*DeclFn, bool) {
 	return nil, false
 }
 
-func (b *Block) findVar(idn string) (interface{}, bool) {
+func (b *Block) findVar(idn string) (*DeclVar, bool) {
 	v, ok := b.Decls[idn]
 	if ok {
 		if v.Type() != STMT_DECL_VAR {
 			return nil, false
 		}
-		dvar := v.(*DeclVar)
-		return dvar.val, true
+		return v.(*DeclVar), true
 	}
 	pb := b.prev
 	for pb != nil {
@@ -194,8 +193,7 @@ func (b *Block) findVar(idn string) (interface{}, bool) {
 			if v.Type() != STMT_DECL_VAR {
 				return nil, false
 			}
-			dvar := v.(*DeclVar)
-			return dvar.val, true
+			return v.(*DeclVar), true
 		}
 		pb = pb.prev
 	}
