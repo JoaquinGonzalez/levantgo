@@ -14,6 +14,7 @@ const (
 
 	VAR_TYPE_AUTO = iota
 	VAR_TYPE_INT
+	VAR_TYPE_STRING
 )
 
 type Stmt interface {
@@ -602,6 +603,8 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		switch litem.val.ttype {
 		case TOKEN_TYPE_INT:
 			dvar.vtype = VAR_TYPE_INT
+		case TOKEN_TYPE_STRING:
+			dvar.vtype = VAR_TYPE_STRING
 		default:
 			return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
 		}
