@@ -143,6 +143,10 @@ func gen_expr(expr *AstNode, b *Block) error {
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
 			return nil
 		}
+		if _, ok := globalFn[expr.token.val]; ok {
+			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
+			return nil
+		}
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
 	case TOKEN_TYPE_STRINGVAL:
 		return fmt.Errorf("error: cannot assign string literals to variables")
