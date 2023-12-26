@@ -144,6 +144,9 @@ func lex(buff string) (*List[*Token], error) {
 			} else {
 				t = NewToken(TOKEN_TYPE_COLON, ":")
 			}
+		case '.':
+			t = NewToken(TOKEN_TYPE_DOT, ".")
+			i++
 		case '`':
 			i++
 			for i < len(buff) && buff[i] != '`' { i++ }
