@@ -261,6 +261,30 @@ func gen_branch(expr *AstNode, b *Block, and, or bool) error {
 			text.WriteString(fmt.Sprintf("\tjne L%d\n", elselabel))
 		}
 		return nil
+	case TOKEN_TYPE_GREATER:
+		registers[ACC] = false
+		if err := gen_expr(expr.left, b); err != nil {
+			return err
+		}
+		beg := false
+		if !registers[X] {
+			text.WriteString("\tpushl %eax\n")
+			registers[ACC] = false
+			beg = true
+		}
+		registers[X] = false
+		if err := gen_expr(expr.right, b); err != nil {
+			return err
+		}
+		if beg {
+			text.WriteString("\tmovl %eax, %ebx\n")
+			text.WriteString("\tpopl %eax\n")
+		}
+		text.WriteString("\tcmp %ebx, %eax\n")
+		if !and && !or {
+			text.WriteString(fmt.Sprintf("\tjl L%d\n", elselabel))
+		}
+		return nil
 	case TOKEN_TYPE_AND:
 		if err := gen_branch(expr.left, b, true, or); err != nil {
 			return err
@@ -426,6 +450,26 @@ func gen_if(stmt *StmtIf, b *Block) error {
 	return nil
 }
 
+func gen_while(stmt *StmtWhile, b *Block) error {
+	whilelabel := labelc
+	labelc++
+	iflabel = labelc
+	labelc++
+	elselabel = labelc
+	labelc++
+	text.WriteString(fmt.Sprintf("L%d:\n", whilelabel))
+	if err := gen_branch(stmt.condition, b, false, false); err != nil {
+		return err
+	}
+	text.WriteString(fmt.Sprintf("L%d:\n", iflabel))
+	if err := gen_block(stmt.block); err != nil {
+		return err
+	}
+	text.WriteString(fmt.Sprintf("\tjmp L%d\n", whilelabel))
+	text.WriteString(fmt.Sprintf("L%d:\n", elselabel))
+	return nil
+}
+
 func gen_stmt(stmt Stmt, b *Block) error {
 	switch stmt.Type() {
 	case STMT_EXPR:
@@ -442,6 +486,8 @@ func gen_stmt(stmt Stmt, b *Block) error {
 		return gen_assign_struct(stmt.(*StmtAssignStruct), b)
 	case STMT_IF:
 		return gen_if(stmt.(*StmtIf), b)
+	case STMT_WHILE:
+		return gen_while(stmt.(*StmtWhile), b)
 	default:
 		return fmt.Errorf("Error: unrecognized statement: %v", stmt.Type())
 	}
