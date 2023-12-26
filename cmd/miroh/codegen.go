@@ -221,10 +221,10 @@ func gen_expr(expr *AstNode, b *Block) error {
 		return fmt.Errorf("Error: undefined function: %s", expr.token.val)
 	case TOKEN_TYPE_STRINGVAL:
 		if !registers[ACC] {
-			text.WriteString(fmt.Sprintf("\tlea S%d, %%eax\n", labelc))
+			text.WriteString(fmt.Sprintf("\tlea S%d, %%eax\n", slabelc))
 			registers[ACC] = true
 		} else if !registers[X] {
-			text.WriteString(fmt.Sprintf("\tlea S%d, %%ebx\n", labelc))
+			text.WriteString(fmt.Sprintf("\tlea S%d, %%ebx\n", slabelc))
 			registers[X] = true
 		}
 		data.WriteString(fmt.Sprintf("S%d:\t.string \"%s\"\n", slabelc, expr.token.val))
