@@ -399,11 +399,17 @@ func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
 				return nil, err
 			}
 		case TOKEN_TYPE_ASSIGN:
-			/*
-			* TODO
-			* implement assign inside expression
-			*/
-			break
+			// TODO implement assign inside expression
+		case TOKEN_TYPE_DOT:
+			sptoken := NewToken(TOKEN_TYPE_STRUCTP, litem.val.val)
+			litem = litem.advance(2)
+			if litem.val.ttype != TOKEN_TYPE_IDN {
+				return nil, fmt.Errorf("Error: invalid struct item syntax: invalid identifier")
+			}
+			sptoken.sprop = litem.val.val
+			if err = parse_ast_expr(currentExpr, sptoken); err != nil {
+				return nil, err
+			}
 		default:
 			if err = parse_ast_expr(currentExpr, token); err != nil {
 				return nil, err
