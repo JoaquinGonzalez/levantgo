@@ -360,14 +360,11 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 	if vardecl, ok := b.findVar(stmt.idn); ok {
 		switch vardecl.vtype {
 		case VAR_TYPE_INT:
+			registers[ACC] = false
 			if err := gen_expr(stmt.expr, b); err != nil {
 				return err
 			}
-			if registers[X] {
-				text.WriteString(fmt.Sprintf("\tmovl %%ebx, %s\n", stmt.idn))
-			} else {
-				text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
-			}
+			text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
 			return nil
 		case VAR_TYPE_STRING:
 			if b.prev != nil {
