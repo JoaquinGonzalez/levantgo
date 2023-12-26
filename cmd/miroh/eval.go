@@ -324,7 +324,9 @@ func eval_defop(b *Block, stmt *StmtDefOp) (interface{}, error) {
 		return nil, err
 	}
 	if !stmt.defined {
-		if err = b.defineVar(&DeclVar{stmt.idn, stmt.expr, stmt.vtype, false, -1}); err != nil {
+		dvar := NewDeclVar(stmt.idn, stmt.vtype)
+		dvar.val = stmt.expr
+		if err = b.defineVar(dvar); err != nil {
 			return nil, err
 		}
 		stmt.defined = true
