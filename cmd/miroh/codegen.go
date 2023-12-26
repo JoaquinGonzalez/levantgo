@@ -40,10 +40,10 @@ func gen_expr(expr *AstNode, b *Block) error {
 			if vardecl.fnparam {
 				basei := 8
 				if !registers[ACC] {
-					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%eax\n", basei * (vardecl.fnparami + 1)))
+					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%eax\n", basei * (vardecl.parami + 1)))
 					registers[ACC] = true
 				} else if !registers[X] {
-					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%ebx\n", basei * (vardecl.fnparami + 1)))
+					text.WriteString(fmt.Sprintf("\tmovl %d(%%ebp), %%ebx\n", basei * (vardecl.parami + 1)))
 					registers[X] = true
 				}
 			} else {
@@ -321,13 +321,18 @@ func gen_var(decl *DeclVar, b *Block) error {
 		return nil
 	case VAR_TYPE_STRING:
 		return nil
+	case VAR_TYPE_STRUCT:
+		if sdecl, ok := global.Types[decl.vtypestr]; ok {
+			bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, sdecl.calc_size()))
+			return nil
+		}
+		return fmt.Errorf("Error: undefined type: %s", decl.vtypestr)
 	default:
 		return fmt.Errorf("Error: unrecoginized variable type")
 	}
 }
 
 func gen_struct(decl *DeclStruct, b *Block) error {
-	bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, decl.calc_size()))
 	return nil
 }
 
