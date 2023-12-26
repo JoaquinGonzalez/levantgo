@@ -27,12 +27,14 @@ const (
 	TOKEN_TYPE_COMMA
 	TOKEN_TYPE_ASSIGN
 	TOKEN_TYPE_DEFOP
+	TOKEN_TYPE_DOT
 	TOKEN_TYPE_BQ
 	TOKEN_TYPE_STRINGVAL
 	TOKEN_TYPE_IDN
 	TOKEN_TYPE_FN
 	TOKEN_TYPE_ARRAY
 	TOKEN_TYPE_ARRAYI
+	TOKEN_TYPE_STRUCTP
 	TOKEN_TYPE_IF
 	TOKEN_TYPE_ELSE
 	TOKEN_TYPE_WHILE
@@ -48,6 +50,7 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_FN:        0,
 	TOKEN_TYPE_ARRAY:     0,
 	TOKEN_TYPE_ARRAYI:    0,
+	TOKEN_TYPE_STRUCTP:   0,
 	TOKEN_TYPE_STRINGVAL: 0,
 	TOKEN_TYPE_RP:        1,
 	TOKEN_TYPE_LP:        1,
@@ -91,6 +94,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_COMMA:     ",",
 	TOKEN_TYPE_ASSIGN:    "=",
 	TOKEN_TYPE_DEFOP:     ":=",
+	TOKEN_TYPE_DOT:       ".",
 	TOKEN_TYPE_BQ:        "`",
 	TOKEN_TYPE_IDN:       "IDN",
 	TOKEN_TYPE_FN:        "FN",
@@ -110,6 +114,7 @@ type Token struct {
 	val     string
 	next    *Token
 	params []*AstNode
+	sprop   string
 }
 
 func NewToken(ttype int, val string) *Token {
