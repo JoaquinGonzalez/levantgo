@@ -685,8 +685,7 @@ func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[
 	for litem != nil {
 		vdeclidns := []string{}
 		for litem != nil {
-			if litem.val.ttype == TOKEN_TYPE_SC {
-				litem = litem.advance(1)
+			if litem.val.ttype == TOKEN_TYPE_SC || litem.val.ttype == TOKEN_TYPE_RB {
 				break
 			}
 			if litem.val.ttype != TOKEN_TYPE_IDN {
