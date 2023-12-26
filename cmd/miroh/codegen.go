@@ -366,6 +366,30 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 	return fmt.Errorf("Error: cannot find variable: %s", stmt.idn)
 }
 
+func gen_assign_struct(stmt *StmtAssignStruct, b *Block) error {
+	var sdecl *DeclStruct
+	var ok bool
+	if _, ok = b.findVar(stmt.idn); !ok {
+		return fmt.Errorf("Error: cannot find variable: %s", stmt.idn)
+	}
+	if sdecl, ok = global.Types[stmt.typeIdn]; !ok {
+		return fmt.Errorf("Error: cannot find type: %s", stmt.typeIdn)
+	}
+	text.WriteString(fmt.Sprintf("\tlea %s, %%ebx\n", stmt.idn))
+	for propAssignIdn, propAssignExpr := range stmt.properties {
+		var sprop *DeclVar
+		if sprop, ok = sdecl.properties[propAssignIdn]; !ok {
+			return fmt.Errorf("Error: struct has no property: %s", propAssignIdn)
+		}
+		registers[ACC] = false
+		if err := gen_expr(propAssignExpr, b); err != nil {
+			return err
+		}
+		text.WriteString(fmt.Sprintf("\tmov %%eax, %d(%%ebx)\n", 4*sprop.parami))
+	}
+	return nil
+}
+
 var labelc = 0
 var elselabel = 0
 var iflabel = 0
@@ -397,6 +421,8 @@ func gen_stmt(stmt Stmt, b *Block) error {
 		return gen_struct(stmt.(*DeclStruct), b)
 	case STMT_ASSIGN:
 		return gen_assign(stmt.(*StmtAssign), b)
+	case STMT_ASSIGN_STRUCT:
+		return gen_assign_struct(stmt.(*StmtAssignStruct), b)
 	case STMT_IF:
 		return gen_if(stmt.(*StmtIf), b)
 	default:
