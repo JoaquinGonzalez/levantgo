@@ -69,6 +69,26 @@ func gen_expr(expr *AstNode, b *Block) error {
 			return nil
 		}
 		return fmt.Errorf("Error: undefined varaible: %s", expr.token.val)
+	case TOKEN_TYPE_STRUCTP:
+		if vardecl, ok := b.findVar(expr.token.val); ok {
+			if stype, ok := global.Types[vardecl.vtypestr]; ok {
+				if sprop, ok := stype.properties[expr.token.sprop]; ok {
+					if !registers[ACC] {
+						text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", expr.token.val))
+						text.WriteString(fmt.Sprintf("\tmov %d(%%edx), %%eax\n", 4 * sprop.parami))
+						registers[ACC] = true
+					} else if !registers[X] {
+						text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", expr.token.val))
+						text.WriteString(fmt.Sprintf("\tmov %d(%%edx), %%ebx\n", 4 * sprop.parami))
+						registers[X] = true
+					}
+					return nil
+				}
+				return fmt.Errorf("Error: undefined struct property: %s", expr.token.sprop)
+			}
+			return fmt.Errorf("Error: undefined type: %s", vardecl.vtypestr)
+		}
+		return fmt.Errorf("Error: undefined variable: %s", expr.token.val)
 	case TOKEN_TYPE_PLUS:
 		registers[ACC] = false
 		if err := gen_expr(expr.left, b); err != nil {
