@@ -16,6 +16,7 @@ const (
 	VAR_TYPE_AUTO = iota
 	VAR_TYPE_INT
 	VAR_TYPE_STRING
+	VAR_TYPE_STRUCT
 )
 
 type Stmt interface {
@@ -31,8 +32,9 @@ type DeclVar struct {
 	idn  string
 	val  interface{}
 	vtype int
+	vtypestr string
 	fnparam bool
-	fnparami int
+	parami int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
@@ -41,7 +43,7 @@ func NewDeclVar(idn string, vtype int) *DeclVar {
 		val: nil,
 		vtype: vtype,
 		fnparam: false,
-		fnparami: -1,
+		parami: -1,
 	}
 }
 
@@ -176,6 +178,7 @@ type FnCallback func(params []interface{}, b *Block) (interface{}, error)
 type Block struct {
 	Decls map[string]Decl
 	Stmts []Stmt
+	Types map[string]*DeclStruct
 	prev *Block
 	isfn bool
 }
@@ -596,7 +599,7 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	for i, t := range tparams {
 		dvar := NewDeclVar(t.val, VAR_TYPE_AUTO)
 		dvar.fnparam = true
-		dvar.fnparami = len(tparams) - i
+		dvar.parami = len(tparams) - i
 		fndecl.params = append(fndecl.params, dvar)
 	}
 	b.Stmts = append(b.Stmts, fndecl)
@@ -638,7 +641,12 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		case TOKEN_TYPE_STRING:
 			dvar.vtype = VAR_TYPE_STRING
 		default:
-			return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
+			if _, ok := global.Types[litem.val.val]; ok {
+				dvar.vtype = VAR_TYPE_STRUCT
+				dvar.vtypestr = litem.val.val
+			} else {
+				return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
+			}
 		}
 		litem = litem.advance(1)
 	}
@@ -666,6 +674,7 @@ func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[
 		properties: map[string]*DeclVar{},
 	}
 	litem = litem.advance(1)
+	parami := 0
 	for litem != nil {
 		vdeclidns := []string{}
 		for litem != nil {
@@ -692,7 +701,10 @@ func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[
 					if err != nil {
 						return nil, err
 					}
-					sdecl.properties[vidn] = NewDeclVar(vidn, vtype)
+					dvar := NewDeclVar(vidn, vtype)
+					dvar.parami = parami
+					parami++
+					sdecl.properties[vidn] = dvar
 				}
 			}
 			litem = litem.advance(1)
@@ -706,6 +718,7 @@ func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[
 		return nil, fmt.Errorf("Error: invalid struct syntax")
 	}
 	b.Stmts = append(b.Stmts, sdecl)
+	global.Types[idn] = sdecl
 	return litem, nil
 }
 
@@ -810,6 +823,7 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 var global *Block
 func parse(litem *ListItem[*Token]) (*Block, error) {
 	global = NewBlock()
+	global.Types = map[string]*DeclStruct{}
 	_, err := parse_block(litem, global)
 	if err != nil {
 		return nil, err
