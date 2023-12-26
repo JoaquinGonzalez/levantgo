@@ -11,6 +11,7 @@ const (
 	STMT_WHILE
 	STMT_RET
 	STMT_ASSIGN
+	STMT_ASSIGN_STRUCT
 	STMT_DEFOP
 
 	VAR_TYPE_AUTO = iota
@@ -753,6 +754,65 @@ func parse_ret(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, err
 }
 
+type StmtAssignStruct struct {
+	idn string
+	typeIdn string
+	properties map[string]*AstNode
+}
+
+func (s *StmtAssignStruct) Type() int {
+	return STMT_ASSIGN_STRUCT
+}
+
+func parse_assign_struct(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	idn := litem.val.val
+	litem = litem.advance(2)
+	typeIdn := litem.val.val
+	stmt := &StmtAssignStruct{idn, typeIdn, map[string]*AstNode{}}
+	litem = litem.advance(2)
+	for litem != nil {
+		if litem.val.ttype != TOKEN_TYPE_IDN || !peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
+			return nil, fmt.Errorf("Error: invalid struct assign syntax: invalid identifier")
+		}
+		pidn := litem.val.val
+		litem = litem.advance(2)
+		exit := false
+		currentExpr = nil
+		for litem != nil {
+			token := litem.val
+			switch token.ttype {
+			case TOKEN_TYPE_COMMA:
+				fallthrough
+			case TOKEN_TYPE_RB:
+				stmt.properties[pidn] = currentExpr
+				exit = true
+			case TOKEN_TYPE_IDN:
+				litem, err = parse_idn(litem)
+				if err != nil {
+					return nil, err
+				}
+			default:
+				if err = parse_ast_expr(currentExpr, token); err != nil {
+					return nil, err
+				}
+			}
+			if exit { break }
+			litem = litem.advance(1)
+		}
+		if litem.val.ttype == TOKEN_TYPE_RB {
+			break
+		}
+		litem = litem.advance(1)
+	}
+	if litem.val.ttype != TOKEN_TYPE_RB {
+		return nil, fmt.Errorf("Error: invalid struct assign syntax")
+	}
+	litem = litem.advance(1)
+	b.Stmts = append(b.Stmts, stmt)
+	return litem, nil
+}
+
 func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	for litem != nil {
@@ -784,13 +844,20 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 			}
 		case TOKEN_TYPE_IDN:
 			if peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
-				idn := litem.val.val
-				litem, err = parse_expr(litem.advance(2))
-				if err != nil {
-					return nil, err
+				if peek_token(litem, 2, TOKEN_TYPE_IDN) && peek_token(litem, 3, TOKEN_TYPE_LB) {
+					litem, err = parse_assign_struct(litem, b)
+					if err != nil {
+						return nil, err
+					}
+				} else {
+					idn := litem.val.val
+					litem, err = parse_expr(litem.advance(2))
+					if err != nil {
+						return nil, err
+					}
+					stmt := NewStmtAssign(idn, currentExpr)
+					b.Stmts = append(b.Stmts, stmt)
 				}
-				stmt := NewStmtAssign(idn, currentExpr)
-				b.Stmts = append(b.Stmts, stmt)
 				break
 			}
 			if peek_token(litem, 1, TOKEN_TYPE_DEFOP) {
