@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 const (
 	STMT_EXPR = iota
@@ -36,6 +39,8 @@ type DeclVar struct {
 	vtypestr string
 	fnparam bool
 	parami int
+	isarray bool
+	arrlen int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
@@ -45,6 +50,8 @@ func NewDeclVar(idn string, vtype int) *DeclVar {
 		vtype: vtype,
 		fnparam: false,
 		parami: -1,
+		isarray: false,
+		arrlen: 0,
 	}
 }
 
@@ -614,48 +621,43 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 }
 
 func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	var err error
+	if litem.val.ttype != TOKEN_TYPE_COLON {
+		return nil, fmt.Errorf("Error: invalid var definition syntax")
+	}
+	litem = litem.advance(1)
+	if litem == nil {
+		return nil, fmt.Errorf("Error: invalid var definition syntax: missing var type")
+	}
 	dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
-	if peek_token(litem, 0, TOKEN_TYPE_ASSIGN) {
-		litem = litem.advance(2)
-		exit := false
-		for litem != nil {
-			token := litem.val
-			switch token.ttype {
-			case TOKEN_TYPE_COLON:
-				fallthrough
-			case TOKEN_TYPE_SC:
-				exit = true
-				break
-			case TOKEN_TYPE_LSB:
-				litem, err = parse_array(litem)
-				if err != nil {
-					return nil, err
-				}
-			}
-			if exit { break }
-			litem = litem.advance(1)
+	switch litem.val.ttype {
+	case TOKEN_TYPE_INT:
+		dvar.vtype = VAR_TYPE_INT
+	case TOKEN_TYPE_STRING:
+		dvar.vtype = VAR_TYPE_STRING
+	default:
+		if _, ok := global.Types[litem.val.val]; ok {
+			dvar.vtype = VAR_TYPE_STRUCT
+			dvar.vtypestr = litem.val.val
+		} else {
+			return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
 		}
 	}
-	if peek_token(litem, 0, TOKEN_TYPE_COLON) {
-		litem = litem.advance(1)
-		if litem == nil {
-			return nil, fmt.Errorf("Error: invalid var definition syntax: missing var type")
+	litem = litem.advance(1)
+	if litem.val.ttype == TOKEN_TYPE_LSB {
+		if !peek_token(litem, 1, TOKEN_TYPE_NUMBER) {
+			return nil, fmt.Errorf("Error: invalid array definition: array length needs to be a number")
 		}
-		switch litem.val.ttype {
-		case TOKEN_TYPE_INT:
-			dvar.vtype = VAR_TYPE_INT
-		case TOKEN_TYPE_STRING:
-			dvar.vtype = VAR_TYPE_STRING
-		default:
-			if _, ok := global.Types[litem.val.val]; ok {
-				dvar.vtype = VAR_TYPE_STRUCT
-				dvar.vtypestr = litem.val.val
-			} else {
-				return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
-			}
+		if !peek_token(litem, 2, TOKEN_TYPE_RSB) {
+			return nil, fmt.Errorf("Error: invalid array defnition syntax")
 		}
 		litem = litem.advance(1)
+		arrlen, err := strconv.ParseInt(litem.val.val, 10, 32)
+		if err != nil {
+			return nil, err
+		}
+		dvar.arrlen = int(arrlen)
+		dvar.isarray = true
+		litem= litem.advance(2)
 	}
 	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
 		return nil, fmt.Errorf("Error: invalid var definition syntax")
