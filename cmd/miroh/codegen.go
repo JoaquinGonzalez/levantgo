@@ -398,7 +398,11 @@ func gen_var(decl *DeclVar, b *Block) error {
 	b.defineVar(decl)
 	switch decl.vtype {
 	case VAR_TYPE_INT:
-		data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
+		if decl.isarray {
+			bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, decl.arrlen * 4))
+		} else {
+			data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
+		}
 		return nil
 	case VAR_TYPE_STRING:
 		return nil
