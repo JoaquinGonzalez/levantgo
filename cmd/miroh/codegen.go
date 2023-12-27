@@ -230,6 +230,19 @@ func gen_expr(expr *AstNode, b *Block) error {
 		data.WriteString(fmt.Sprintf("S%d:\t.string \"%s\"\n", slabelc, expr.token.val))
 		slabelc++
 		return nil
+	case TOKEN_TYPE_CHARVAL:
+		return nil
+	case TOKEN_TYPE_ARRAYI:
+		if vardecl, ok := b.findVar(expr.token.val); ok {
+			if !registers[ACC] {
+				text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", vardecl.idn))
+				registers[ACC] = true
+			} else if !registers[X] {
+				text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", vardecl.idn))
+				registers[X] = true
+			}
+		}
+		return nil
 	default:
 		return fmt.Errorf("Error: unrecognized expr")
 	}
