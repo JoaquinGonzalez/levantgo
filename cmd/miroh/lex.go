@@ -155,6 +155,13 @@ func lex(buff string) (*List[*Token], error) {
 			}
 			i++
 			continue
+		case '\'':
+			i++
+			if i + 1 >= len(buff) || buff[i + 1] != '\'' {
+				return nil, fmt.Errorf("Error: invalid character syntax")
+			}
+			t = NewToken(TOKEN_TYPE_CHARVAL, string(buff[i]))
+			i += 2
 		default:
 			if isnumber(c) {
 				nl := i
