@@ -298,6 +298,30 @@ func gen_branch(expr *AstNode, b *Block, and, or bool) error {
 			text.WriteString(fmt.Sprintf("\tjl L%d\n", elselabel))
 		}
 		return nil
+	case TOKEN_TYPE_LESS:
+		registers[ACC] = false
+		if err := gen_expr(expr.left, b); err != nil {
+			return err
+		}
+		beg := false
+		if !registers[X] {
+			text.WriteString("\tpushl %eax\n")
+			registers[ACC] = false
+			beg = true
+		}
+		registers[X] = false
+		if err := gen_expr(expr.right, b); err != nil {
+			return err
+		}
+		if beg {
+			text.WriteString("\tmovl %eax, %ebx\n")
+			text.WriteString("\tpopl %eax\n")
+		}
+		text.WriteString("\tcmp %ebx, %eax\n")
+		if !and && !or {
+			text.WriteString(fmt.Sprintf("\tjg L%d\n", elselabel))
+		}
+		return nil
 	case TOKEN_TYPE_AND:
 		if err := gen_branch(expr.left, b, true, or); err != nil {
 			return err
