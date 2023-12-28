@@ -434,11 +434,24 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 	if vardecl, ok := b.findVar(stmt.idn); ok {
 		switch vardecl.vtype {
 		case VAR_TYPE_INT:
-			registers[ACC] = false
-			if err := gen_expr(stmt.expr, b); err != nil {
-				return err
+			if stmt.expr.token.ttype == TOKEN_TYPE_ARRAY {
+				if len(stmt.expr.token.params) > vardecl.arrlen {
+					return fmt.Errorf("Error: array elements exceeds array length: %d", vardecl.arrlen)
+				}
+				for i, arriexpr := range stmt.expr.token.params {
+					registers[ACC] = false
+					if err := gen_expr(arriexpr, b); err != nil {
+						return err
+					}
+					text.WriteString(fmt.Sprintf("\tmov %%eax, %d+%s\n", 4 * i, stmt.idn))
+				}
+			} else {
+				registers[ACC] = false
+				if err := gen_expr(stmt.expr, b); err != nil {
+					return err
+				}
+				text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
 			}
-			text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
 			return nil
 		case VAR_TYPE_STRING:
 			if b.prev != nil {
