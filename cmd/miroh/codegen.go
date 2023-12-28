@@ -234,11 +234,20 @@ func gen_expr(expr *AstNode, b *Block) error {
 		return nil
 	case TOKEN_TYPE_ARRAYI:
 		if vardecl, ok := b.findVar(expr.token.val); ok {
+			acc := registers[ACC]
+			registers[ACC] = false
+			if err := gen_expr(expr.token.params[0], b); err != nil {
+				return err
+			}
+			registers[ACC] = acc
 			if !registers[ACC] {
 				text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", vardecl.idn))
+				text.WriteString("\timul $4, %eax\n")
+			        text.WriteString("\tadd %eax, %edx\n")
+				text.WriteString("\tmovl (%edx), %eax\n")
 				registers[ACC] = true
 			} else if !registers[X] {
-				text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", vardecl.idn))
+				text.WriteString(fmt.Sprintf("\tmov (%s, %%edx), %%ebx\n", vardecl.idn))
 				registers[X] = true
 			}
 		}
@@ -399,7 +408,7 @@ func gen_var(decl *DeclVar, b *Block) error {
 	switch decl.vtype {
 	case VAR_TYPE_INT:
 		if decl.isarray {
-			bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, decl.arrlen * 4))
+			data.WriteString(fmt.Sprintf("%s:\t.zero %d\n", decl.idn, 4 * decl.arrlen))
 		} else {
 			data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
 		}
