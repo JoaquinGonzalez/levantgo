@@ -537,6 +537,14 @@ func gen_while(stmt *StmtWhile, b *Block) error {
 	return nil
 }
 
+func gen_ret(stmt *StmtRet, b *Block) error {
+	registers[ACC] = false
+	if err := gen_expr(stmt.expr, b); err != nil {
+		return err
+	}
+	return nil
+}
+
 func gen_stmt(stmt Stmt, b *Block) error {
 	switch stmt.Type() {
 	case STMT_EXPR:
@@ -555,6 +563,8 @@ func gen_stmt(stmt Stmt, b *Block) error {
 		return gen_if(stmt.(*StmtIf), b)
 	case STMT_WHILE:
 		return gen_while(stmt.(*StmtWhile), b)
+	case STMT_RET:
+		return gen_ret(stmt.(*StmtRet), b)
 	default:
 		return fmt.Errorf("Error: unrecognized statement: %v", stmt.Type())
 	}
