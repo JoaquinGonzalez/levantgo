@@ -392,6 +392,9 @@ func gen_fn(decl *DeclFn, b *Block) error {
 	text.WriteString("\tpushl %ebp\n")
 	text.WriteString("\tmovl %esp, %ebp\n")
 	for _, fnparam := range decl.params {
+		if err := gen_var(fnparam, b); err != nil {
+			return err
+		}
 		b.defineVar(fnparam)
 	}
 	if err := gen_block(decl.block); err != nil {
