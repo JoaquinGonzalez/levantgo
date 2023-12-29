@@ -417,6 +417,11 @@ func gen_var(decl *DeclVar, b *Block) error {
 		}
 		return nil
 	case VAR_TYPE_STRING:
+		if decl.isarray {
+			bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, decl.arrlen))
+		} else {
+			data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
+		}
 		return nil
 	case VAR_TYPE_STRUCT:
 		if sdecl, ok := global.Types[decl.vtypestr]; ok {
