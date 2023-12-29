@@ -21,6 +21,8 @@ const (
 	VAR_TYPE_INT
 	VAR_TYPE_STRING
 	VAR_TYPE_STRUCT
+
+	RET_NIL = iota
 )
 
 type Stmt interface {
@@ -67,12 +69,14 @@ type DeclFn struct {
 	idn string
 	params []*DeclVar
 	block *Block
+	rettype int
+	rettypestr string
 }
 
-func NewDeclFn(idn string, b *Block) *DeclFn {
+func NewDeclFn(idn string, b *Block, params []*DeclVar) *DeclFn {
 	return &DeclFn{
 		idn: idn,
-		params: []*DeclVar{},
+		params: params,
 		block: b,
 	}
 }
@@ -578,28 +582,67 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	litem = litem.advance(1)
-	tparams := []*Token{}
-	for litem != nil {
-		token := litem.val
-		if token.ttype == TOKEN_TYPE_RP {
-			break
-		}
-		if token.ttype != TOKEN_TYPE_IDN {
-			return nil, fmt.Errorf("Error: invalid syntax of function definition invalid parameters")
-		}
-		tparams = append(tparams, token)
-		if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
+	fnparams := []*DeclVar{}
+	if litem != nil && litem.val.ttype != TOKEN_TYPE_RP {
+		parami := 0
+		for litem != nil {
+			token := litem.val
+			if token.ttype != TOKEN_TYPE_IDN {
+				return nil, fmt.Errorf("Error: invalid syntax of function definition invalid parameters")
+			}
+			pvar := NewDeclVar(token.val, VAR_TYPE_AUTO)
+			pvar.fnparam = true
+			pvar.parami = parami
+			parami++
+			if !peek_token(litem, 1, TOKEN_TYPE_COLON) {
+				return nil, fmt.Errorf("Error: invalid syntax of function definition missing type")
+			}
 			litem = litem.advance(2)
-			continue
+			if litem == nil {
+				return nil, fmt.Errorf("Error: invalid syntax of function definition missing type")
+			}
+			switch litem.val.ttype {
+			case TOKEN_TYPE_INT:
+				pvar.vtype = VAR_TYPE_INT
+			case TOKEN_TYPE_STRING:
+				pvar.vtype = VAR_TYPE_STRING
+			default:
+				return nil, fmt.Errorf("Error: invalid syntax of function definition invalid type")
+			}
+			fnparams = append(fnparams, pvar)
+			if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
+				litem = litem.advance(2)
+				continue
+			} else if peek_token(litem, 1, TOKEN_TYPE_RP) {
+				litem = litem.advance(1)
+				break
+			}
+			return nil, fmt.Errorf("Error: invalid syntax of function definition")
 		}
-		litem = litem.advance(1)
 	}
 	if litem == nil || litem.val.ttype != TOKEN_TYPE_RP {
 		return nil, fmt.Errorf("Error: invalid syntax of function definition missing parenthesis")
 	}
 	litem = litem.advance(1)
+	rettype := RET_NIL
+	var rettypestr string
+	if litem.val.ttype == TOKEN_TYPE_COLON {
+		litem = litem.advance(1)
+		if litem == nil {
+			return nil, fmt.Errorf("Error: function return type is not set")
+		}
+		switch litem.val.ttype {
+		case TOKEN_TYPE_INT:
+			rettype = VAR_TYPE_INT
+		case TOKEN_TYPE_STRING:
+			rettype = VAR_TYPE_STRING
+		default:
+			return nil, fmt.Errorf("Error: function return type is invalid")
+		}
+		litem = litem.advance(1)
+	}
 	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
-		return nil, fmt.Errorf("Error: function definition missin block")
+		return nil, fmt.Errorf("Error: function definition missing block")
 	}
 	litem = litem.advance(1)
 	fnb := NewBlock()
@@ -609,13 +652,9 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	if err != nil {
 		return nil, err
 	}
-	fndecl := NewDeclFn(fidn, fnb)
-	for i, t := range tparams {
-		dvar := NewDeclVar(t.val, VAR_TYPE_AUTO)
-		dvar.fnparam = true
-		dvar.parami = len(tparams) - i
-		fndecl.params = append(fndecl.params, dvar)
-	}
+	fndecl := NewDeclFn(fidn, fnb, fnparams)
+	fndecl.rettype = rettype
+	fndecl.rettypestr = rettypestr
 	b.Stmts = append(b.Stmts, fndecl)
 	return litem, nil
 }
