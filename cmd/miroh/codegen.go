@@ -205,10 +205,10 @@ func gen_expr(expr *AstNode, b *Block) error {
 				if err := gen_expr(param, b); err != nil {
 					return err
 				}
-				if registers[X] {
-					text.WriteString("\tpushl %ebx\n")
-				} else {
+				if registers[ACC] {
 					text.WriteString("\tpushl %eax\n")
+				} else {
+					text.WriteString("\tpushl %ebx\n")
 				}
 			}
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
