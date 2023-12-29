@@ -462,14 +462,10 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 			}
 			return nil
 		case VAR_TYPE_STRING:
-			if b.prev != nil {
-				return fmt.Errorf("Error: can only assign strings to global variables")
+			if err := gen_expr(stmt.expr, b); err != nil {
+				return err
 			}
-			if vardecl.val != nil {
-				return fmt.Errorf("Error: string variable already assigned")
-			}
-			vardecl.val = stmt.expr.token.val;
-			data.WriteString(fmt.Sprintf("%s:\t.string \"%s\"\n", stmt.idn, stmt.expr.token.val))
+			text.WriteString(fmt.Sprintf("\tmov %%eax, %s\n", stmt.idn))
 			return nil
 		default:
 			return fmt.Errorf("Error: invalid type of variable: %s", stmt.idn)
