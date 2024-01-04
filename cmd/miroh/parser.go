@@ -44,6 +44,7 @@ type DeclVar struct {
 	parami int
 	isarray bool
 	arrlen int
+	locali int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
