@@ -192,6 +192,7 @@ func gen_expr(expr *AstNode, b *Block) error {
 			text.WriteString("\tmovl %eax, %ebx\n")
 			text.WriteString("\tpopl %eax\n")
 		}
+		text.WriteString("\txor %edx, %edx\n")
 		text.WriteString("\tidiv %ebx\n")
 		return nil
 	case TOKEN_TYPE_LP:
