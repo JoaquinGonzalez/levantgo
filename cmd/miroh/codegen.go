@@ -464,28 +464,31 @@ func gen_fn(decl *DeclFn, b *Block) error {
 	text.WriteString("\tpushl %ebp\n")
 	text.WriteString("\tmovl %esp, %ebp\n")
 	for _, fnparam := range decl.params {
-		if err := gen_var(fnparam, b); err != nil {
-			return err
-		}
 		b.defineVar(fnparam)
 	}
 	if err := gen_block(decl.block); err != nil {
 		return err
 	}
+	text.WriteString("\tmovl %ebp, %esp\n")
 	text.WriteString("\tpopl %ebp\n")
 	text.WriteString("\tret\n")
 	b.Decls[decl.idn] = decl
 	return nil
 }
 
+var locali = 0
 func gen_var(decl *DeclVar, b *Block) error {
 	b.defineVar(decl)
 	switch decl.vtype {
 	case VAR_TYPE_INT:
 		if decl.isarray {
-			data.WriteString(fmt.Sprintf("%s:\t.zero %d\n", decl.idn, 4 * decl.arrlen))
+			decl.locali = locali
+			locali += 4 * decl.arrlen
+			text.WriteString(fmt.Sprintf("\tsubl $%d, %%esp\n", 4 * decl.arrlen))
 		} else {
-			data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
+			decl.locali = locali
+			locali += 4
+			text.WriteString(fmt.Sprintf("\tsubl $4, %%esp\n"))
 		}
 		return nil
 	case VAR_TYPE_STRING:
@@ -644,6 +647,7 @@ func gen_stmt(stmt Stmt, b *Block) error {
 }
 
 func gen_block(b *Block) error {
+	locali = 0
 	for _, stmt := range b.Stmts {
 		if err := gen_stmt(stmt, b); err != nil {
 			return err
