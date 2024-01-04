@@ -544,7 +544,17 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 				if err := gen_expr(stmt.expr, b); err != nil {
 					return err
 				}
-				text.WriteString(fmt.Sprintf("\tmovl %%eax, %s\n", stmt.idn))
+				if stmt.isarrayitem {
+					if err := gen_expr(stmt.indexexpr, b); err != nil {
+						return err
+					}
+					text.WriteString("\timul $4, %ebx\n")
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali*4+4))
+					text.WriteString("\tadd %ebx, %edx\n")
+					text.WriteString("\tmovl %eax, (%edx)\n")
+				} else {
+					text.WriteString(fmt.Sprintf("\tmovl %%eax, -%d(%%ebp)\n", vardecl.locali+4))
+				}
 			}
 			return nil
 		case VAR_TYPE_STRING:
