@@ -598,6 +598,7 @@ func gen_while(stmt *StmtWhile, b *Block) error {
 	iflabel = labelc
 	labelc++
 	elselabel = labelc
+	welselabel := elselabel
 	labelc++
 	text.WriteString(fmt.Sprintf("L%d:\n", whilelabel))
 	if err := gen_branch(stmt.condition, b, false, false); err != nil {
@@ -608,7 +609,7 @@ func gen_while(stmt *StmtWhile, b *Block) error {
 		return err
 	}
 	text.WriteString(fmt.Sprintf("\tjmp L%d\n", whilelabel))
-	text.WriteString(fmt.Sprintf("L%d:\n", elselabel))
+	text.WriteString(fmt.Sprintf("L%d:\n", welselabel))
 	return nil
 }
 
