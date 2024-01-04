@@ -400,7 +400,7 @@ func gen_branch(expr *AstNode, b *Block, and, or bool) error {
 		}
 		text.WriteString("\tcmp %ebx, %eax\n")
 		if !and && !or {
-			text.WriteString(fmt.Sprintf("\tjg L%d\n", elselabel))
+			text.WriteString(fmt.Sprintf("\tjge L%d\n", elselabel))
 		}
 		return nil
 	case TOKEN_TYPE_AND:
