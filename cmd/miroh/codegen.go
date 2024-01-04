@@ -537,7 +537,7 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 					if err := gen_expr(arriexpr, b); err != nil {
 						return err
 					}
-					text.WriteString(fmt.Sprintf("\tmov %%eax, %d+%s\n", 4 * i, stmt.idn))
+					text.WriteString(fmt.Sprintf("\tmovl %%eax, -%d(%%ebp)\n", vardecl.locali+vardecl.arrlen*4-i*4))
 				}
 			} else {
 				registers[ACC] = false
