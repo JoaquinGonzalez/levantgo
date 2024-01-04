@@ -562,7 +562,58 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 			if err := gen_expr(stmt.expr, b); err != nil {
 				return err
 			}
-			text.WriteString(fmt.Sprintf("\tmov %%eax, %s\n", stmt.idn))
+			if stmt.isarrayitem {
+				registers[X] = false
+				if err := gen_expr(stmt.indexexpr, b); err != nil {
+					return err
+				}
+				text.WriteString(fmt.Sprintf("\tmov (%s), %%edx\n", stmt.idn))
+				text.WriteString("\tadd %ebx, %edx\n")
+				text.WriteString("\tmovb %al, (%edx)\n")
+			} else {
+				if vardecl.fnparam {
+					text.WriteString(fmt.Sprintf("\tmov %d(%%ebp), %%edx\n", vardecl.parami * 4 + 8))
+					text.WriteString(fmt.Sprintf("\tmov %%eax, (%%edx)\n"))
+				} else {
+					text.WriteString(fmt.Sprintf("\tmov %%eax, %s\n", stmt.idn))
+				}
+			}
+			return nil
+		case VAR_TYPE_BYTE:
+			if stmt.expr.token.ttype == TOKEN_TYPE_ARRAY {
+				if len(stmt.expr.token.params) > vardecl.arrlen {
+					return fmt.Errorf("Error: array elements exceeds array length: %d", vardecl.arrlen)
+				}
+				for i, arriexpr := range stmt.expr.token.params {
+					registers[ACC] = false
+					if err := gen_expr(arriexpr, b); err != nil {
+						return err
+					}
+					text.WriteString(fmt.Sprintf("\tmovb %%al, -%d(%%ebp)\n", vardecl.locali+vardecl.arrlen-i+4))
+				}
+			} else {
+				registers[ACC] = false
+				if err := gen_expr(stmt.expr, b); err != nil {
+					return err
+				}
+				text.WriteString("\tpush %eax\n")
+				if stmt.isarrayitem {
+					registers[ACC] = false
+					if err := gen_expr(stmt.indexexpr, b); err != nil {
+						return err
+					}
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen+4))
+					if registers[X] {
+						text.WriteString("\tadd %ebx, %edx\n")
+					} else {
+						text.WriteString("\tadd %eax, %edx\n")
+					}
+					text.WriteString("\tpop %eax\n")
+					text.WriteString("\tmovb %al, (%edx)\n")
+				} else {
+					text.WriteString(fmt.Sprintf("\tmovb %%al, -%d(%%ebp)\n", vardecl.locali+4))
+				}
+			}
 			return nil
 		default:
 			return fmt.Errorf("Error: invalid type of variable: %s", stmt.idn)
