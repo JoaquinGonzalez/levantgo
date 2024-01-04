@@ -206,14 +206,11 @@ func gen_expr(expr *AstNode, b *Block) error {
 	case TOKEN_TYPE_FN:
 		if _, ok := b.findFn(expr.token.val); ok {
 			for _, param := range expr.token.params {
+				registers[ACC] = false
 				if err := gen_expr(param, b); err != nil {
 					return err
 				}
-				if registers[X] {
-					text.WriteString("\tpushl %ebx\n")
-				} else {
-					text.WriteString("\tpushl %eax\n")
-				}
+				text.WriteString("\tpushl %eax\n")
 			}
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
 			plen := len(expr.token.params)
@@ -224,14 +221,11 @@ func gen_expr(expr *AstNode, b *Block) error {
 		}
 		if _, ok := globalFn[expr.token.val]; ok {
 			for _, param := range expr.token.params {
+				registers[ACC] = false
 				if err := gen_expr(param, b); err != nil {
 					return err
 				}
-				if registers[ACC] {
-					text.WriteString("\tpushl %eax\n")
-				} else {
-					text.WriteString("\tpushl %ebx\n")
-				}
+				text.WriteString("\tpushl %eax\n")
 			}
 			text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
 			plen := len(expr.token.params)
