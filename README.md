@@ -54,7 +54,11 @@ def main(): int {
 ```
 
 ```
-$ miroh fibonacci.miroh
+$ as --32 rt.s -o rt.o
+$ miroh fib.miroh > fib.s
+$ as --32 fib.s -o fib.o
+$ ld -melf_i386 rt.o fib.o -o fib
+$ ./fib
 55
 ```
 
