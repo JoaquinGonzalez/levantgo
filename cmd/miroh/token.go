@@ -43,6 +43,7 @@ const (
 	TOKEN_TYPE_RET
 	TOKEN_TYPE_INT
 	TOKEN_TYPE_STRING
+	TOKEN_TYPE_BYTE
 )
 
 var precedence map[int]int = map[int]int{
@@ -110,6 +111,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_RET:       "RET",
 	TOKEN_TYPE_INT:       "INT",
 	TOKEN_TYPE_STRING:    "STRING",
+	TOKEN_TYPE_BYTE:      "BYTE",
 }
 
 type Token struct {
