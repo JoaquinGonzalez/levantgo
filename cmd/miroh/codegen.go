@@ -625,6 +625,7 @@ func gen_stmt(stmt Stmt, b *Block) error {
 	switch stmt.Type() {
 	case STMT_EXPR:
 		registers[ACC] = false
+		registers[X] = false
 		return gen_expr(stmt.(*AstNode), b)
 	case STMT_DECL_FN:
 		return gen_fn(stmt.(*DeclFn), b)
