@@ -466,13 +466,13 @@ func gen_fn(decl *DeclFn, b *Block) error {
 	for _, fnparam := range decl.params {
 		b.defineVar(fnparam)
 	}
+	b.Decls[decl.idn] = decl
 	if err := gen_block(decl.block); err != nil {
 		return err
 	}
 	text.WriteString("\tmovl %ebp, %esp\n")
 	text.WriteString("\tpopl %ebp\n")
 	text.WriteString("\tret\n")
-	b.Decls[decl.idn] = decl
 	return nil
 }
 
