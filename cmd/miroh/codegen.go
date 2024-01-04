@@ -44,20 +44,47 @@ func gen_expr(expr *AstNode, b *Block) error {
 				switch vardecl.vtype {
 				case VAR_TYPE_STRING:
 					if !registers[ACC] {
-						text.WriteString(fmt.Sprintf("\tlea %s, %%eax\n", expr.token.val))
+						text.WriteString(fmt.Sprintf("\tmov (%s), %%eax\n", expr.token.val))
 						registers[ACC] = true
 					} else if !registers[X] {
-						text.WriteString(fmt.Sprintf("\tlea %s, %%ebx\n", expr.token.val))
+						text.WriteString(fmt.Sprintf("\tmov (%s), %%ebx\n", expr.token.val))
 						registers[X] = true
 					}
 				case VAR_TYPE_INT:
 					if !registers[ACC] {
-						text.WriteString(fmt.Sprintf("\tmovl %s, %%eax\n", expr.token.val))
+						if vardecl.isarray {
+							text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%eax\n", vardecl.locali+vardecl.arrlen*4))
+						} else {
+							text.WriteString(fmt.Sprintf("\tmovl -%d(%%ebp), %%eax\n", vardecl.locali+4))
+						}
 						registers[ACC] = true
 					} else if !registers[X] {
-						text.WriteString(fmt.Sprintf("\tmovl %s, %%ebx\n", expr.token.val))
+						//text.WriteString(fmt.Sprintf("\tmovl %s, %%ebx\n", expr.token.val))
+						if vardecl.isarray {
+							text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%ebx\n", vardecl.locali+vardecl.arrlen*4))
+						} else {
+							text.WriteString(fmt.Sprintf("\tmovl -%d(%%ebp), %%ebx\n", vardecl.locali+4))
+						}
 						registers[X] = true
 					}
+				case VAR_TYPE_BYTE:
+					if !registers[ACC] {
+						if vardecl.isarray {
+							text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%eax\n", vardecl.locali+vardecl.arrlen+4))
+						} else {
+							text.WriteString(fmt.Sprintf("\tmovb -%d(%%ebp), %%al\n", vardecl.locali+4))
+						}
+						registers[ACC] = true
+					} else if !registers[X] {
+						if vardecl.isarray {
+							text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%ebx\n", vardecl.locali+vardecl.arrlen+4))
+						} else {
+							text.WriteString(fmt.Sprintf("\tmovb -%d(%%ebp), %%bl\n", vardecl.locali+4))
+						}
+						registers[X] = true
+					}
+				default:
+					return fmt.Errorf("Error: no recognized variable type of identifier")
 				}
 			}
 			return nil
