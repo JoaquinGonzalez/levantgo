@@ -17,9 +17,6 @@ def itoa(n: int): string {
 	_n = n;
 	while _n > 0 {
 		r = mod(_n, 10);
-		if r == 0 {
-			r = 1;
-		}
 		str[stri] = r + 48;
 		stri = stri - 1;
 		_n = _n / 10;
