@@ -247,6 +247,14 @@ func gen_expr(expr *AstNode, b *Block) error {
 		slabelc++
 		return nil
 	case TOKEN_TYPE_CHARVAL:
+		b := expr.token.val[0]
+		if !registers[ACC] {
+			text.WriteString(fmt.Sprintf("\tmov $%d, %%eax\n", b))
+			registers[ACC] = true
+		} else if !registers[X] {
+			text.WriteString(fmt.Sprintf("\tmov $%d, %%ebx\n", b))
+			registers[X] = true
+		}
 		return nil
 	case TOKEN_TYPE_ARRAYI:
 		if vardecl, ok := b.findVar(expr.token.val); ok {
