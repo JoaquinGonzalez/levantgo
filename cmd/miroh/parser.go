@@ -20,6 +20,7 @@ const (
 	VAR_TYPE_AUTO = iota
 	VAR_TYPE_INT
 	VAR_TYPE_STRING
+	VAR_TYPE_BYTE
 	VAR_TYPE_STRUCT
 
 	RET_NIL = iota
@@ -606,6 +607,8 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 				pvar.vtype = VAR_TYPE_INT
 			case TOKEN_TYPE_STRING:
 				pvar.vtype = VAR_TYPE_STRING
+			case TOKEN_TYPE_BYTE:
+				pvar.vtype = VAR_TYPE_BYTE
 			default:
 				return nil, fmt.Errorf("Error: invalid syntax of function definition invalid type")
 			}
@@ -636,6 +639,8 @@ func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 			rettype = VAR_TYPE_INT
 		case TOKEN_TYPE_STRING:
 			rettype = VAR_TYPE_STRING
+		case TOKEN_TYPE_BYTE:
+			rettype = VAR_TYPE_BYTE
 		default:
 			return nil, fmt.Errorf("Error: function return type is invalid")
 		}
@@ -673,6 +678,8 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		dvar.vtype = VAR_TYPE_INT
 	case TOKEN_TYPE_STRING:
 		dvar.vtype = VAR_TYPE_STRING
+	case TOKEN_TYPE_BYTE:
+		dvar.vtype = VAR_TYPE_BYTE
 	default:
 		if _, ok := global.Types[litem.val.val]; ok {
 			dvar.vtype = VAR_TYPE_STRUCT
