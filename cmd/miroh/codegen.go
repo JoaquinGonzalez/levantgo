@@ -260,18 +260,42 @@ func gen_expr(expr *AstNode, b *Block) error {
 		if vardecl, ok := b.findVar(expr.token.val); ok {
 			acc := registers[ACC]
 			registers[ACC] = false
+			text.WriteString("\tpush %eax\n")
 			if err := gen_expr(expr.token.params[0], b); err != nil {
 				return err
 			}
+			text.WriteString("\tmovl %eax, %ecx\n")
+			text.WriteString("\tpop %eax\n")
 			registers[ACC] = acc
 			if !registers[ACC] {
-				text.WriteString(fmt.Sprintf("\tlea %s, %%edx\n", vardecl.idn))
-				text.WriteString("\timul $4, %eax\n")
-			        text.WriteString("\tadd %eax, %edx\n")
-				text.WriteString("\tmovl (%edx), %eax\n")
+				switch vardecl.vtype {
+				case VAR_TYPE_STRING:
+					fallthrough
+				case VAR_TYPE_BYTE:
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen+4))
+					text.WriteString("\tadd %ecx, %edx\n")
+					text.WriteString("\tmovzbl (%edx), %eax\n")
+				default:
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen*4))
+					text.WriteString("\timul $4, %ecx\n")
+					text.WriteString("\tadd %ecx, %edx\n")
+					text.WriteString("\tmovl (%edx), %eax\n")
+				}
 				registers[ACC] = true
 			} else if !registers[X] {
-				text.WriteString(fmt.Sprintf("\tmov (%s, %%edx), %%ebx\n", vardecl.idn))
+				switch vardecl.vtype {
+				case VAR_TYPE_STRING:
+					fallthrough
+				case VAR_TYPE_BYTE:
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen+4))
+					text.WriteString("\tadd %ecx, %edx\n")
+					text.WriteString("\tmovzbl (%edx), %ebx\n")
+				default:
+					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen*4))
+					text.WriteString("\timul $4, %ecx\n")
+					text.WriteString("\tadd %ecx, %edx\n")
+					text.WriteString("\tmovl (%edx), %ebx\n")
+				}
 				registers[X] = true
 			}
 		}
