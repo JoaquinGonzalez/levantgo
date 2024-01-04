@@ -120,6 +120,8 @@ func (d *DeclStruct) Type() int {
 type StmtAssign struct {
 	idn string
 	expr *AstNode
+	isarrayitem bool
+	indexexpr *AstNode
 }
 
 func NewStmtAssign(idn string, expr *AstNode) *StmtAssign {
@@ -897,6 +899,37 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				return nil, err
 			}
 		case TOKEN_TYPE_IDN:
+			var indexexpr *AstNode
+			isarrayitem := false
+			idn := litem.val.val
+			if peek_token(litem, 1, TOKEN_TYPE_LSB) {
+				litem = litem.advance(2)
+				exit := false
+				currentExpr = nil
+				for litem != nil {
+					token := litem.val
+					switch token.ttype {
+					case TOKEN_TYPE_RSB:
+						exit = true
+					case TOKEN_TYPE_IDN:
+						litem, err = parse_idn(litem)
+						if err != nil {
+							return nil, err
+						}
+					default:
+						if err = parse_ast_expr(currentExpr, token); err != nil {
+							return nil, err
+						}
+					}
+					if exit { break }
+					litem = litem.advance(1)
+				}
+				if litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
+					return nil, fmt.Errorf("Error: invalid array index syntax: missing ']'")
+				}
+				indexexpr = currentExpr
+				isarrayitem = true
+			}
 			if peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
 				if peek_token(litem, 2, TOKEN_TYPE_IDN) && peek_token(litem, 3, TOKEN_TYPE_LB) {
 					litem, err = parse_assign_struct(litem, b)
@@ -904,12 +937,15 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 						return nil, err
 					}
 				} else {
-					idn := litem.val.val
 					litem, err = parse_expr(litem.advance(2))
 					if err != nil {
 						return nil, err
 					}
 					stmt := NewStmtAssign(idn, currentExpr)
+					if isarrayitem {
+						stmt.isarrayitem = isarrayitem
+						stmt.indexexpr = indexexpr
+					}
 					b.Stmts = append(b.Stmts, stmt)
 				}
 				break
