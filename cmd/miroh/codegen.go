@@ -457,8 +457,11 @@ func gen_branch(expr *AstNode, b *Block, and, or bool) error {
 	}
 }
 
+var exitfnlabel = 0
 func gen_fn(decl *DeclFn, b *Block) error {
-	text.WriteString(fmt.Sprintf("\t.globl %s\n", decl.idn))
+	exitfnlabel = labelc
+	labelc++
+	text.WriteString(fmt.Sprintf("\n\t.globl %s\n", decl.idn))
 	text.WriteString(fmt.Sprintf("\t.type %s, @function\n", decl.idn))
 	text.WriteString(fmt.Sprintf("%s:\n", decl.idn))
 	text.WriteString("\tpushl %ebp\n")
@@ -470,6 +473,7 @@ func gen_fn(decl *DeclFn, b *Block) error {
 	if err := gen_block(decl.block); err != nil {
 		return err
 	}
+	text.WriteString(fmt.Sprintf("L%d:\n", exitfnlabel))
 	text.WriteString("\tmovl %ebp, %esp\n")
 	text.WriteString("\tpopl %ebp\n")
 	text.WriteString("\tret\n")
@@ -662,6 +666,11 @@ func gen_if(stmt *StmtIf, b *Block) error {
 		return err
 	}
 	text.WriteString(fmt.Sprintf("L%d:\n", elselabel))
+	if stmt.stmtElse != nil {
+		if err := gen_block(stmt.stmtElse); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -691,6 +700,7 @@ func gen_ret(stmt *StmtRet, b *Block) error {
 	if err := gen_expr(stmt.expr, b); err != nil {
 		return err
 	}
+	text.WriteString(fmt.Sprintf("\tjmp L%d\n", exitfnlabel))
 	return nil
 }
 
