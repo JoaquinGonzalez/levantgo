@@ -25,6 +25,8 @@ func gen_expr(expr *AstNode, b *Block) error {
 		} else if !registers[X] {
 			text.WriteString(fmt.Sprintf("\tmovl $%s, %%ebx\n", expr.token.val))
 			registers[X] = true
+		} else {
+			return fmt.Errorf("Error: not enough registers")
 		}
 		return nil
 	case TOKEN_TYPE_IDN:
