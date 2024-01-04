@@ -5,14 +5,6 @@ import (
 	"strings"
 )
 
-type AsmParam interface {
-}
-
-type AsmItr struct {
-	opcode int
-	params []AsmParam
-}
-
 const (
 	ACC = iota
 	X
