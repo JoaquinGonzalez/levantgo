@@ -498,6 +498,17 @@ func gen_var(decl *DeclVar, b *Block) error {
 			data.WriteString(fmt.Sprintf("%s:\t.long 0\n", decl.idn))
 		}
 		return nil
+	case VAR_TYPE_BYTE:
+		if decl.isarray {
+			decl.locali = locali
+			locali += 4+(decl.arrlen/4)*4
+			text.WriteString(fmt.Sprintf("\tsubl $%d, %%esp\n", 4+(decl.arrlen/4)*4))
+		} else {
+			decl.locali = locali
+			locali += 4
+			text.WriteString(fmt.Sprintf("\tsubl $4, %%esp\n"))
+		}
+		return nil
 	case VAR_TYPE_STRUCT:
 		if sdecl, ok := global.Types[decl.vtypestr]; ok {
 			bss.WriteString(fmt.Sprintf("\t.comm %s, %d\n", decl.idn, sdecl.calc_size()))
