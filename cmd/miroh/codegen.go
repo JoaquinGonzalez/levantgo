@@ -548,6 +548,7 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 			}
 			return nil
 		case VAR_TYPE_STRING:
+			registers[ACC] = false
 			if err := gen_expr(stmt.expr, b); err != nil {
 				return err
 			}
