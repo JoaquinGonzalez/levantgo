@@ -46,17 +46,17 @@ type DeclVar struct {
 	isarray bool
 	arrlen int
 	locali int
+	dalloc bool
+	heapoffset int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
 	return &DeclVar{
 		idn: idn,
-		val: nil,
 		vtype: vtype,
 		fnparam: false,
-		parami: -1,
 		isarray: false,
-		arrlen: 0,
+		dalloc: false,
 	}
 }
 
@@ -799,8 +799,15 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 		dvar.isarray = true
 		litem= litem.advance(2)
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
+	if litem == nil {
 		return nil, fmt.Errorf("Error: invalid var definition syntax")
+	}
+	if litem.val.ttype == TOKEN_TYPE_LB && peek_token(litem, 1, TOKEN_TYPE_RB) {
+		dvar.dalloc = true
+		litem = litem.advance(2)
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
+		return nil, fmt.Errorf("Error: invalid var definition syntax: missing semi colon")
 	}
 	b.Stmts = append(b.Stmts, dvar)
 	return litem, nil
