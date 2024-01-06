@@ -712,6 +712,51 @@ func gen_while(stmt *StmtWhile, b *Block) error {
 	return nil
 }
 
+func gen_switch(stmt *StmtSwitch, b *Block) error {
+	defaultlabel := labelc
+	labelc++
+	switchendlabel := labelc
+	labelc++
+	text.WriteString("\t// START SWITCH\n")
+	registers[ACC] = false
+	registers[X] = false
+	if err := gen_expr(stmt.expr, b); err != nil {
+		return err
+	}
+	nextcaselabel := labelc
+	for i, casestmt := range stmt.caseChain {
+		text.WriteString(fmt.Sprintf("\t// CASE %d\n", i))
+		if i > 0 {
+			text.WriteString(fmt.Sprintf("L%d:\n", nextcaselabel))
+		}
+		registers[X] = false
+		if err := gen_expr(casestmt.expr, b); err != nil {
+			return err
+		}
+		text.WriteString("\tcmp %ebx, %eax\n")
+		if i == len(stmt.caseChain) - 1 {
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", defaultlabel))
+		} else {
+			nextcaselabel = labelc
+			labelc++
+			text.WriteString(fmt.Sprintf("\tjne L%d\n", nextcaselabel))
+		}
+		if err := gen_block(casestmt.block); err != nil {
+			return err
+		}
+		text.WriteString(fmt.Sprintf("\tjmp L%d\n", switchendlabel))
+	}
+	text.WriteString(fmt.Sprintf("L%d:\n", defaultlabel))
+	if stmt.defaultCase != nil {
+		if err := gen_block(stmt.defaultCase.block); err != nil {
+			return err
+		}
+	}
+	text.WriteString(fmt.Sprintf("L%d:\n", switchendlabel))
+	text.WriteString("\t// END SWITCH\n")
+	return nil
+}
+
 func gen_ret(stmt *StmtRet, b *Block) error {
 	registers[ACC] = false
 	if err := gen_expr(stmt.expr, b); err != nil {
@@ -741,6 +786,8 @@ func gen_stmt(stmt Stmt, b *Block) error {
 		return gen_if(stmt.(*StmtIf), b)
 	case STMT_WHILE:
 		return gen_while(stmt.(*StmtWhile), b)
+	case STMT_SWITCH:
+		return gen_switch(stmt.(*StmtSwitch), b)
 	case STMT_RET:
 		return gen_ret(stmt.(*StmtRet), b)
 	default:
