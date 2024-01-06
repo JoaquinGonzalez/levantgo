@@ -12,6 +12,7 @@ const (
 	STMT_DECL_STRUCT
 	STMT_IF
 	STMT_WHILE
+	STMT_SWITCH
 	STMT_RET
 	STMT_ASSIGN
 	STMT_ASSIGN_STRUCT
@@ -583,6 +584,96 @@ func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	return litem, nil
 }
 
+type StmtSwitchCase struct {
+	expr *AstNode
+	block *Block
+}
+
+type StmtSwitch struct {
+	expr *AstNode
+	caseChain []*StmtSwitchCase
+	defaultCase *StmtSwitchCase
+}
+
+func (s *StmtSwitch) Type() int {
+	return STMT_SWITCH
+}
+
+func parse_switch(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+	var err error
+	litem, err = parse_expr(litem.advance(1))
+	if err != nil {
+		return nil, err
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_LB {
+		return nil, fmt.Errorf("Error: invalid switch syntax expecting block")
+	}
+	if currentExpr == nil {
+		return nil, fmt.Errorf("Error: invalid switch syntax expecting expression")
+	}
+	stmt := &StmtSwitch{currentExpr, []*StmtSwitchCase{}, nil}
+	litem = litem.advance(1)
+	defaultc := 0
+	exit := false
+	for litem != nil {
+		iscase := false
+		switch litem.val.ttype {
+		case TOKEN_TYPE_CASE:
+			iscase = true
+		case TOKEN_TYPE_DEFAULT:
+			if defaultc > 0 {
+				return nil, fmt.Errorf("Error: already defined default case in switch")
+			}
+			iscase = false
+			defaultc++
+		case TOKEN_TYPE_RB:
+			exit = true
+		default:
+			return nil, fmt.Errorf("Error: invalid switch syntax expecting case")
+		}
+		if exit {
+			break
+		}
+		var caseexpr *AstNode
+		if iscase {
+			litem, err = parse_expr(litem.advance(1))
+			if err != nil {
+				return nil, err
+			}
+			if currentExpr == nil {
+				return nil, fmt.Errorf("Error: invalid switch case syntax expecting expression")
+			}
+			caseexpr = currentExpr
+		} else {
+			litem = litem.advance(1)
+		}
+		if litem == nil || litem.val.ttype != TOKEN_TYPE_LB {
+			return nil, fmt.Errorf("Error: invalid switch case syntax expecting block")
+		}
+		caseb := NewBlock()
+		caseb.prev = b
+		litem, err = parse_block(litem.advance(1), caseb)
+		if err != nil {
+			return nil, err
+		}
+		casestmt := &StmtSwitchCase{caseexpr, caseb}
+		if litem == nil || litem.val.ttype != TOKEN_TYPE_RB {
+			return nil, fmt.Errorf("Error: invalid switch case syntax block with no end")
+		}
+		if iscase {
+			stmt.caseChain = append(stmt.caseChain, casestmt)
+		} else {
+			stmt.defaultCase = casestmt
+		}
+		litem = litem.advance(1)
+	}
+	if litem == nil || litem.val.ttype != TOKEN_TYPE_RB {
+		return nil, fmt.Errorf("Error: invalid switch syntax block with no end")
+	}
+	b.Stmts = append(b.Stmts, stmt)
+	return litem, nil
+}
+
 func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 	var err error
 	litem = litem.advance(1)
@@ -888,6 +979,11 @@ func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
 				return  nil, err
 			}
 			break
+		case TOKEN_TYPE_SWITCH:
+			litem, err = parse_switch(litem, b)
+			if err != nil {
+				return nil, err
+			}
 		case TOKEN_TYPE_DEF:
 			litem, err = parse_def(litem, b)
 			if err != nil {
