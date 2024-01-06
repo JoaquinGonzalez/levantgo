@@ -180,6 +180,12 @@ func lex(buff string) (*List[*Token], error) {
 					t = NewToken(TOKEN_TYPE_ELSE, val)
 				case "while":
 					t = NewToken(TOKEN_TYPE_WHILE, val)
+				case "switch":
+					t = NewToken(TOKEN_TYPE_SWITCH, val)
+				case "case":
+					t = NewToken(TOKEN_TYPE_CASE, val)
+				case "default":
+					t = NewToken(TOKEN_TYPE_DEFAULT, val)
 				case "def":
 					t = NewToken(TOKEN_TYPE_DEF, val)
 				case "ret":
