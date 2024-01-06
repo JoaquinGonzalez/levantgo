@@ -73,7 +73,11 @@ func gen_expr(expr *AstNode, b *Block) error {
 				case VAR_TYPE_BYTE:
 					if !registers[ACC] {
 						if vardecl.isarray {
-							text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%eax\n", vardecl.locali+vardecl.arrlen+4))
+							if vardecl.dalloc {
+								text.WriteString(fmt.Sprintf("\tlea heap+%d, %%eax\n", vardecl.heapoffset))
+							} else {
+								text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%eax\n", vardecl.locali+vardecl.arrlen+4))
+							}
 						} else {
 							text.WriteString(fmt.Sprintf("\tmovb -%d(%%ebp), %%al\n", vardecl.locali+4))
 						}
@@ -484,6 +488,7 @@ func gen_fn(decl *DeclFn, b *Block) error {
 }
 
 var locali = 0
+var heapp = 0
 func gen_var(decl *DeclVar, b *Block) error {
 	b.defineVar(decl)
 	switch decl.vtype {
@@ -507,9 +512,14 @@ func gen_var(decl *DeclVar, b *Block) error {
 		return nil
 	case VAR_TYPE_BYTE:
 		if decl.isarray {
-			decl.locali = locali
-			locali += 4+(decl.arrlen/4)*4
-			text.WriteString(fmt.Sprintf("\tsubl $%d, %%esp\n", 4+(decl.arrlen/4)*4))
+			if decl.dalloc {
+				decl.heapoffset = heapp
+				heapp += 4 + (decl.arrlen / 4) * 4
+			} else {
+				decl.locali = locali
+				locali += 4+(decl.arrlen/4)*4
+				text.WriteString(fmt.Sprintf("\tsubl $%d, %%esp\n", 4+(decl.arrlen/4)*4))
+			}
 		} else {
 			decl.locali = locali
 			locali += 4
@@ -609,7 +619,11 @@ func gen_assign(stmt *StmtAssign, b *Block) error {
 					if err := gen_expr(stmt.indexexpr, b); err != nil {
 						return err
 					}
-					text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen+4))
+					if vardecl.dalloc {
+						text.WriteString(fmt.Sprintf("\tlea heap+%d, %%edx\n", vardecl.heapoffset))
+					} else {
+						text.WriteString(fmt.Sprintf("\tlea -%d(%%ebp), %%edx\n", vardecl.locali+vardecl.arrlen+4))
+					}
 					if registers[X] {
 						text.WriteString("\tadd %ebx, %edx\n")
 					} else {
@@ -754,5 +768,6 @@ func gen(b *Block) (string, error) {
 	if err := gen_block(b); err != nil {
 		return "", err
 	}
+	bss.WriteString("\theap: .space 8192, 0x0\n")
 	return fmt.Sprintf("%s\n%s\n%s", text.String(), data.String(), bss.String()), nil
 }
