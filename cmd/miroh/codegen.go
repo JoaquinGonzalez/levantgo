@@ -17,6 +17,9 @@ var registers map[int]bool = map[int]bool{
 
 var slabelc = 0
 func gen_expr(expr *AstNode, b *Block) error {
+	if expr == nil {
+		panic("expression is nil")
+	}
 	switch expr.token.ttype {
 	case TOKEN_TYPE_NUMBER:
 		if !registers[ACC] {
