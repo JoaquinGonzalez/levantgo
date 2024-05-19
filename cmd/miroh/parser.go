@@ -865,6 +865,22 @@ func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[
 						return nil, err
 					}
 					dvar := NewDeclVar(vidn, vtype)
+					if peek_token(litem, 1, TOKEN_TYPE_LSB) {
+						litem = litem.advance(2)
+						if !peek_token(litem, 0, TOKEN_TYPE_NUMBER) {
+							return nil, fmt.Errorf("Error: invalid struct syntax: invalid array expecting number")
+						}
+						if !peek_token(litem, 1, TOKEN_TYPE_RSB) {
+							return nil, fmt.Errorf("Error: invalid struct syntax: invalid array expecting ]")
+						}
+						index, err := strconv.ParseInt(litem.val.val, 10, 32)
+						if err != nil {
+							return nil, err
+						}
+						dvar.arrlen = int(index)
+						dvar.isarray = true
+						litem = litem.advance(1)
+					}
 					dvar.parami = parami
 					parami++
 					sdecl.properties[vidn] = dvar
