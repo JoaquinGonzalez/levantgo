@@ -4,6 +4,7 @@ import (
 	"fmt"
 )
 
+var iotac = 0
 func lex(buff string) (*List[*Token], error) {
 	tokens := NewList[*Token]()
 	isidn := func(c byte) bool {
@@ -190,6 +191,8 @@ func lex(buff string) (*List[*Token], error) {
 					t = NewToken(TOKEN_TYPE_DEF, val)
 				case "ret":
 					t = NewToken(TOKEN_TYPE_RET, val)
+				case "iota":
+					t = NewToken(TOKEN_TYPE_IOTA, val)
 				case "int":
 					t = NewToken(TOKEN_TYPE_INT, val)
 				case "string":
