@@ -105,6 +105,12 @@ func (d *DeclStruct) calc_size() int {
 			fallthrough
 		case VAR_TYPE_STRING:
 			s += 4
+		case VAR_TYPE_BYTE:
+			if prop.isarray {
+				s += prop.arrlen
+			} else {
+				s += 1
+			}
 		}
 	}
 	return s
@@ -819,6 +825,8 @@ func token_to_vtype(t *Token) (int, error) {
 		return VAR_TYPE_INT, nil
 	case TOKEN_TYPE_STRING:
 		return VAR_TYPE_STRING, nil
+	case TOKEN_TYPE_BYTE:
+		return VAR_TYPE_BYTE, nil
 	default:
 		return -1, fmt.Errorf("Error: token is not a valid variable type")
 	}
