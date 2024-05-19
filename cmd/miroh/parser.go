@@ -990,6 +990,11 @@ func parse_assign_struct(litem *ListItem[*Token], b *Block) (*ListItem[*Token], 
 			case TOKEN_TYPE_RB:
 				stmt.properties[pidn] = currentExpr
 				exit = true
+			case TOKEN_TYPE_LSB:
+				litem, err = parse_array(litem)
+				if err != nil {
+					return nil, err
+				}
 			case TOKEN_TYPE_IDN:
 				litem, err = parse_idn(litem)
 				if err != nil {
