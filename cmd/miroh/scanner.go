@@ -25,7 +25,7 @@ func NewScanner(stream io.Reader) (*Scanner, error) {
 	}, nil
 }
 
-func (s *Scanner) Next() (error) {
+func (s *Scanner) Next() error {
 	var err error
 
 	if len(s.tcache) > 0 {
@@ -48,29 +48,36 @@ scan:
 		return nil, err
 	}
 	if lc != 0 {
-		lc = 0
 		if lc != s.cb {
 			switch s.cb {
 			case '=':
 				switch lc {
-				case '=':
-					return NewToken(TOKEN_TYPE_ASSIGN, "="), nil
 				case '!':
+					lc = 0
 					return NewToken(TOKEN_TYPE_NOTEQ, "!="), nil
 				case '<':
+					lc = 0
 					return NewToken(TOKEN_TYPE_LESSEQ, "<="), nil
 				case '>':
+					lc = 0
 					return NewToken(TOKEN_TYPE_GREATEREQ, ">="), nil
 				case ':':
+					lc = 0
 					return NewToken(TOKEN_TYPE_DEFOP, ":="), nil
 				}
 			default:
 				switch lc {
+				case '=':
+					lc = 0
+					return NewToken(TOKEN_TYPE_ASSIGN, "="), nil
 				case '<':
+					lc = 0
 					return NewToken(TOKEN_TYPE_LESS, "<"), nil
 				case '>':
+					lc = 0
 					return NewToken(TOKEN_TYPE_GREATER, ">"), nil
 				case ':':
+					lc = 0
 					return NewToken(TOKEN_TYPE_COLON, ":"), nil
 				}
 			}
@@ -78,10 +85,13 @@ scan:
 		}
 		switch lc {
 		case '&':
+			lc = 0
 			return NewToken(TOKEN_TYPE_AND, "&&"), nil
 		case '|':
+			lc = 0
 			return NewToken(TOKEN_TYPE_OR, "||"), nil
 		case '=':
+			lc = 0
 			return NewToken(TOKEN_TYPE_EQ, "=="), nil
 		}
 		return nil, fmt.Errorf("[scanner] Error: invalid operator: %c", lc)
@@ -122,10 +132,15 @@ scan:
 	case '&':
 		fallthrough
 	case '|':
+		fallthrough
 	case '=':
+		fallthrough
 	case '!':
+		fallthrough
 	case '<':
+		fallthrough
 	case '>':
+		fallthrough
 	case ':':
 		lc = s.cb
 		goto scan
@@ -253,9 +268,6 @@ func (s *Scanner) scanNumber() (*Token, error) {
 		if !errors.Is(err, io.EOF) {
 			val = append(val, s.cb)
 		}
-	}
-	if s.cb != '"' {
-		return nil, fmt.Errorf("[scanner] Error: unclosed string")
 	}
 	return NewToken(TOKEN_TYPE_NUMBER, string(val)), nil
 }
