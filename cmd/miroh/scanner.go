@@ -177,14 +177,16 @@ func (s *Scanner) Skip(ttype int) error {
 
 func (s *Scanner) Peek(n int, ttype int) bool {
 	var err error
+	tc := []*Token{}
 
 	for ; n > 0; n-- {
 		err = s.Next()
 		if err != nil {
 			return false
 		}
-		s.tcache = append(s.tcache, s.Token)
+		tc = append(tc, s.Token)
 	}
+	s.tcache = append(s.tcache, tc...)
 	if s.Token.ttype != ttype {
 		return false
 	}
