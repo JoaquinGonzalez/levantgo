@@ -1,7 +1,3 @@
-# Miroh
-
-Miroh is an experimental programming language made in Go
-
 ## Example program
 
 ```
@@ -51,11 +47,8 @@ def main(): int {
 ```
 
 ```
-$ as --32 rt.s -o rt.o
-$ miroh fib.miroh > fib.s
-$ as --32 fib.s -o fib.o
-$ ld -melf_i386 rt.o fib.o -o fib
-$ ./fib
+make fib
+./fib
 55
 ```
 
@@ -66,5 +59,5 @@ $ ./fib
 * ~~Implement functions~~
 * ~~Implement strings~~
 * ~~Generate X86 assembly~~
+* ~~Improve lexical and parsing error logging~~
 * Improve error handling
-* Improve lexical and parsing error logging
