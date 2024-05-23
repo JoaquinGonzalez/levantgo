@@ -941,37 +941,42 @@ func (p *Parser) parse_def(b *Block) error {
 	if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
 		return fmt.Errorf("[parser] Error: invalid defintion syntax: missing identifier")
 	}
-	idn := p.scanner.Token.val
+	//XXX: dirty hack
+	token := p.scanner.Token
+	if p.scanner.Peek(1, TOKEN_TYPE_LP) {
+		p.scanner.Token = token
+		return p.parse_def_fn(b)
+	} else if p.scanner.Peek(1, TOKEN_TYPE_LB) {
+		p.scanner.Token = token
+		return p.parse_def_struct(b)
+	}
+	p.scanner.Token = token
+	return p.parse_def_var(b)
+}
+
+func (p *Parser) parse_def_var(b *Block) error {
+	var idn, vtypestr string
+	var arrlen int = 0
+	var isarray bool = false
+	var dalloc bool = false
+
+	idns := []string{}
+	idn = p.scanner.Token.val
+parseidn:
+	idns = append(idns, idn)
+	if p.scanner.Peek(1, TOKEN_TYPE_COMMA) {
+		if err := p.scanner.Advance(2); err != nil {
+			return err
+		}
+		if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+			return fmt.Errorf("[parser] Error: invalid multi var definition: expecting identifier")
+		}
+		idn = p.scanner.Token.val
+		goto parseidn
+	}
 	if err := p.scanner.Next(); err != nil {
 		return err
 	}
-	switch p.scanner.Token.ttype {
-	case TOKEN_TYPE_LP:
-		return p.parse_def_fn(idn, b)
-	case TOKEN_TYPE_LB:
-		return p.parse_def_struct(idn, b)
-	default:
-		/*
-		var idns []string
-		for {
-			idns = append(idns, idn)
-			if p.scanner.Token.ttype != TOKEN_TYPE_COMMA {
-				break
-			}
-			if err := p.scanner.Next(); err != nil {
-				return err
-			}
-			idn = p.scanner.Token.val
-			if err := p.scanner.Next(); err != nil {
-				return err
-			}
-		}
-		*/
-		return p.parse_def_var(idn, b)
-	}
-}
-
-func (p *Parser) parse_def_var(idn string, b *Block) error {
 	if p.scanner.Token.ttype != TOKEN_TYPE_COLON {
 		return fmt.Errorf("[parser] Error: invalid var definition syntax")
 	}
@@ -981,18 +986,18 @@ func (p *Parser) parse_def_var(idn string, b *Block) error {
 		}
 		return err
 	}
-	dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
+	vtype := VAR_TYPE_AUTO
 	switch p.scanner.Token.ttype {
 	case TOKEN_TYPE_INT:
-		dvar.vtype = VAR_TYPE_INT
+		vtype = VAR_TYPE_INT
 	case TOKEN_TYPE_STRING:
-		dvar.vtype = VAR_TYPE_STRING
+		vtype = VAR_TYPE_STRING
 	case TOKEN_TYPE_BYTE:
-		dvar.vtype = VAR_TYPE_BYTE
+		vtype = VAR_TYPE_BYTE
 	default:
 		if _, ok := p.globalb.Types[p.scanner.Token.val]; ok {
-			dvar.vtype = VAR_TYPE_STRUCT
-			dvar.vtypestr = p.scanner.Token.val
+			vtype = VAR_TYPE_STRUCT
+			vtypestr = p.scanner.Token.val
 		} else {
 			return fmt.Errorf("[parser] Error: invalid var definition syntax: invalid var type")
 		}
@@ -1011,12 +1016,12 @@ func (p *Parser) parse_def_var(idn string, b *Block) error {
 		if err := p.scanner.Next(); err != nil {
 			return err
 		}
-		arrlen, err := strconv.ParseInt(p.scanner.Token.val, 10, 32)
+		arrlen64, err := strconv.ParseInt(p.scanner.Token.val, 10, 32)
 		if err != nil {
 			return err
 		}
-		dvar.arrlen = int(arrlen)
-		dvar.isarray = true
+		arrlen = int(arrlen64)
+		isarray = true
 		if err := p.scanner.Advance(2); err != nil {
 			if errors.Is(err, io.EOF) {
 				return fmt.Errorf("[parser] Error: invalid var definition syntax")
@@ -1025,7 +1030,7 @@ func (p *Parser) parse_def_var(idn string, b *Block) error {
 		}
 	}
 	if p.scanner.Token.ttype == TOKEN_TYPE_LB && p.scanner.Peek(1, TOKEN_TYPE_RB) {
-		dvar.dalloc = true
+		dalloc = true
 		if err := p.scanner.Advance(2); err != nil {
 			if errors.Is(err, io.EOF) {
 				return fmt.Errorf("[parser] Error: invalid var definition syntax: missing semi colon")
@@ -1036,14 +1041,22 @@ func (p *Parser) parse_def_var(idn string, b *Block) error {
 	if p.scanner.Token.ttype != TOKEN_TYPE_SC {
 		return fmt.Errorf("[parser] Error: invalid var definition syntax: missing semi colon")
 	}
-	b.Stmts = append(b.Stmts, dvar)
+	for _, ridn := range idns {
+		dvar := NewDeclVar(ridn, vtype)
+		dvar.arrlen = arrlen
+		dvar.isarray = isarray
+		dvar.dalloc = dalloc
+		dvar.vtypestr = vtypestr
+		b.Stmts = append(b.Stmts, dvar)
+	}
 	return nil
 }
 
-func (p *Parser) parse_def_fn(fidn string, b *Block) error {
+func (p *Parser) parse_def_fn(b *Block) error {
 	var err error
 
-	if err := p.scanner.Next(); err != nil {
+	fidn := p.scanner.Token.val
+	if err := p.scanner.Advance(2); err != nil {
 		return err
 	}
 	fnparams := []*DeclVar{}
@@ -1140,12 +1153,13 @@ func (p *Parser) parse_def_fn(fidn string, b *Block) error {
 	return nil
 }
 
-func (p *Parser) parse_def_struct(idn string, b *Block) error {
+func (p *Parser) parse_def_struct(b *Block) error {
+	idn := p.scanner.Token.val
 	sdecl := &DeclStruct{
 		idn: idn,
 		properties: map[string]*DeclVar{},
 	}
-	if err := p.scanner.Next(); err != nil {
+	if err := p.scanner.Advance(2); err != nil {
 		return err
 	}
 	parami := 0
