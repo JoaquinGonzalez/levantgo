@@ -1,0 +1,19 @@
+def fib(n: int): int {
+	def current, next, i, new: int;
+
+	current = 0;
+	next = 1;
+	i = 0;
+	while i < n {
+		new = next + current;
+		current = next;
+		next = new;
+		i = i + 1;
+	}
+	ret current;
+}
+
+def main(): int {
+	print(itoa(fib(10)));
+	ret 0;
+}

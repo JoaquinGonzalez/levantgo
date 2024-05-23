@@ -1,14 +1,25 @@
-test: internal/runtime/rt.o tests/test.o
-	ld -melf_i386 internal/runtime/rt.o tests/test.o -o test
+AS = as
+LD = ld
+ASFLAGS = --32
+LDFLAGS = -melf_i386
+LIBSRC = tests/lib/itoa.lev tests/lib/printf.lev
+RTLIB = internal/runtime/rt.s
 
-tests/test.s: cmd/miroh tests/test.miroh
-	go run ./cmd/miroh tests/test.miroh > tests/test.s
+test: $(LIBSRC) $(RTLIB) tests/test.lev
+	go run ./cmd/levant tests/lib/itoa.lev > itoa.s
+	go run ./cmd/levant tests/test.lev > test.s
+	$(AS) $(ASFLAGS) -o itoa.o itoa.s
+	$(AS) $(ASFLAGS) -o test.o test.s
+	$(AS) $(ASFLAGS) -o rt.o $(RTLIB)
+	$(LD) $(LDFLAGS) -o $@ rt.o itoa.o test.o
 
-tests/test.o: tests/test.s
-	as --32 tests/test.s -o tests/test.o
-
-internal/runtime/rt.o: internal/runtime/rt.s
-	as --32 -o internal/runtime/rt.o internal/runtime/rt.s
+fib: $(LIBSRC) $(RTLIB) tests/fib.lev
+	go run ./cmd/levant tests/lib/itoa.lev > itoa.s
+	go run ./cmd/levant tests/fib.lev > fib.s
+	$(AS) $(ASFLAGS) -o itoa.o itoa.s
+	$(AS) $(ASFLAGS) -o fib.o fib.s
+	$(AS) $(ASFLAGS) -o rt.o $(RTLIB)
+	$(LD) $(LDFLAGS) -o $@ rt.o itoa.o fib.o
 
 clean:
-	rm -f tests/*.s tests/*.o internal/runtime/*.o test
+	rm -f *.s *.o test fib

@@ -10,11 +10,6 @@ const (
 	X
 )
 
-var builtinfn = map[string]int{
-	"mod": 1,
-	"print": 1,
-}
-
 type GenI386 struct {
 	slabelc int
 	locali int
@@ -288,6 +283,21 @@ func (g *GenI386) gen_expr(expr *AstNode, b *Block) error {
 		}
 		return nil
 	case TOKEN_TYPE_FN:
+		for _, param := range expr.token.params {
+			g.registers[ACC] = false
+			if err := g.gen_expr(param, b); err != nil {
+				return err
+			}
+			g.text.WriteString("\tpushl %eax\n")
+		}
+		g.text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
+		plen := len(expr.token.params)
+		if plen > 0 {
+			g.text.WriteString(fmt.Sprintf("\taddl $%d, %%esp\n", 4 * plen))
+		}
+		return nil
+		/*
+		FIXME
 		if _, ok := b.findFn(expr.token.val); ok {
 			for _, param := range expr.token.params {
 				g.registers[ACC] = false
@@ -303,23 +313,6 @@ func (g *GenI386) gen_expr(expr *AstNode, b *Block) error {
 			}
 			return nil
 		}
-		if _, ok := builtinfn[expr.token.val]; ok {
-			for _, param := range expr.token.params {
-				g.registers[ACC] = false
-				if err := g.gen_expr(param, b); err != nil {
-					return err
-				}
-				g.text.WriteString("\tpushl %eax\n")
-			}
-			g.text.WriteString(fmt.Sprintf("\tcall %s\n", expr.token.val))
-			plen := len(expr.token.params)
-			if plen > 0 {
-				g.text.WriteString(fmt.Sprintf("\taddl $%d, %%esp\n", 4 * plen))
-			}
-			return nil
-		}
-		/*
-		FIXME
 		if _, ok := globalFn[expr.token.val]; ok {
 			for _, param := range expr.token.params {
 				g.registers[ACC] = false
@@ -335,8 +328,8 @@ func (g *GenI386) gen_expr(expr *AstNode, b *Block) error {
 			}
 			return nil
 		}
-		*/
 		return fmt.Errorf("[gen-i386] Error: undefined function: %s", expr.token.val)
+		*/
 	case TOKEN_TYPE_STRINGVAL:
 		if !g.registers[ACC] {
 			g.text.WriteString(fmt.Sprintf("\tlea S%d, %%eax\n", g.slabelc))

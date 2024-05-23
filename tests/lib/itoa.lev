@@ -1,10 +1,7 @@
 def itoa(n: int): string {
 	def str: byte[64]{};
-	def _n: int;
-	def r: int;
-	def stri: int;
+	def _n, r, stri, m: int;
 	def c: byte;
-	def m: int;
 	
 	stri = 61;
 	_n = n;
