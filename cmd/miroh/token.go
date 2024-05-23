@@ -50,32 +50,6 @@ const (
 	TOKEN_TYPE_BYTE
 )
 
-var precedence map[int]int = map[int]int{
-	TOKEN_TYPE_NUMBER:    0,
-	TOKEN_TYPE_IDN:       0,
-	TOKEN_TYPE_FN:        0,
-	TOKEN_TYPE_ARRAY:     0,
-	TOKEN_TYPE_ARRAYI:    0,
-	TOKEN_TYPE_STRUCTP:   0,
-	TOKEN_TYPE_STRINGVAL: 0,
-	TOKEN_TYPE_CHARVAL:   0,
-	TOKEN_TYPE_RP:        1,
-	TOKEN_TYPE_LP:        1,
-	TOKEN_TYPE_TIMES:     2,
-	TOKEN_TYPE_DIV:       2,
-	TOKEN_TYPE_PLUS:      3,
-	TOKEN_TYPE_MINUS:     3,
-	TOKEN_TYPE_LESS:      4,
-	TOKEN_TYPE_LESSEQ:    4,
-	TOKEN_TYPE_GREATER:   4,
-	TOKEN_TYPE_GREATEREQ: 4,
-	TOKEN_TYPE_EQ:        4,
-	TOKEN_TYPE_NOTEQ:     4,
-	TOKEN_TYPE_AND:       5,
-	TOKEN_TYPE_OR:        6,
-	TOKEN_TYPE_ASSIGN:    7,
-}
-
 var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_NUMBER:    "NUMBER",
 	TOKEN_TYPE_PLUS:      "+",
@@ -112,6 +86,7 @@ var tokennames map[int]string = map[int]string{
 	TOKEN_TYPE_IF:        "IF",
 	TOKEN_TYPE_ELSE:      "ELSE",
 	TOKEN_TYPE_SWITCH:    "SWITCH",
+	TOKEN_TYPE_WHILE:     "WHILE",
 	TOKEN_TYPE_CASE:      "CASE",
 	TOKEN_TYPE_DEFAULT:   "DEFAULT",
 	TOKEN_TYPE_DEF:       "DEF",

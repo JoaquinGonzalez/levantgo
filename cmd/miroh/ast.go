@@ -2,6 +2,32 @@ package main
 
 import "fmt"
 
+var precedence map[int]int = map[int]int{
+	TOKEN_TYPE_NUMBER:    0,
+	TOKEN_TYPE_IDN:       0,
+	TOKEN_TYPE_FN:        0,
+	TOKEN_TYPE_ARRAY:     0,
+	TOKEN_TYPE_ARRAYI:    0,
+	TOKEN_TYPE_STRUCTP:   0,
+	TOKEN_TYPE_STRINGVAL: 0,
+	TOKEN_TYPE_CHARVAL:   0,
+	TOKEN_TYPE_RP:        1,
+	TOKEN_TYPE_LP:        1,
+	TOKEN_TYPE_TIMES:     2,
+	TOKEN_TYPE_DIV:       2,
+	TOKEN_TYPE_PLUS:      3,
+	TOKEN_TYPE_MINUS:     3,
+	TOKEN_TYPE_LESS:      4,
+	TOKEN_TYPE_LESSEQ:    4,
+	TOKEN_TYPE_GREATER:   4,
+	TOKEN_TYPE_GREATEREQ: 4,
+	TOKEN_TYPE_EQ:        4,
+	TOKEN_TYPE_NOTEQ:     4,
+	TOKEN_TYPE_AND:       5,
+	TOKEN_TYPE_OR:        6,
+	TOKEN_TYPE_ASSIGN:    7,
+}
+
 type AstNode struct {
 	token  *Token
 	left   *AstNode
