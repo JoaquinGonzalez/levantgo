@@ -3,16 +3,16 @@
 ```
 def itoa(n: int): string {
 	def str: byte[64]{};
-	def _n: int;
-	def r: int;
-	def stri: int;
+	def _n, r, stri, m: int;
 	def c: byte;
-	def m: int;
 	
 	stri = 61;
 	_n = n;
 	while _n > 0 {
 		r = mod(_n, 10);
+		if r == 0 {
+			r = 1;
+		}
 		str[stri] = r + 48;
 		stri = stri - 1;
 		_n = _n / 10;
@@ -23,10 +23,7 @@ def itoa(n: int): string {
 }
 
 def fib(n: int): int {
-	def current: int;
-	def next: int;
-	def i: int;
-	def new: int;
+	def current, next, i, new: int;
 
 	current = 0;
 	next = 1;
