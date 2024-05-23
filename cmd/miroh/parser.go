@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"strconv"
 )
 
@@ -23,6 +25,10 @@ const (
 	VAR_TYPE_STRING
 	VAR_TYPE_BYTE
 	VAR_TYPE_STRUCT
+
+	ALLOC_TYPE_STACK = iota
+	ALLOC_TYPE_DYNAMIC
+	ALLOC_TYPE_STATIC
 
 	RET_NIL = iota
 )
@@ -48,6 +54,7 @@ type DeclVar struct {
 	locali int
 	dalloc bool
 	heapoffset int
+	allocation int
 }
 
 func NewDeclVar(idn string, vtype int) *DeclVar {
@@ -196,6 +203,31 @@ func (s *StmtDefOp) Type() int {
 	return STMT_DEFOP
 }
 
+type StmtSwitchCase struct {
+	expr *AstNode
+	block *Block
+}
+
+type StmtSwitch struct {
+	expr *AstNode
+	caseChain []*StmtSwitchCase
+	defaultCase *StmtSwitchCase
+}
+
+func (s *StmtSwitch) Type() int {
+	return STMT_SWITCH
+}
+
+type StmtAssignStruct struct {
+	idn string
+	typeIdn string
+	properties map[string]*AstNode
+}
+
+func (s *StmtAssignStruct) Type() int {
+	return STMT_ASSIGN_STRUCT
+}
+
 type FnCallback func(params []interface{}, b *Block) (interface{}, error)
 
 type Block struct {
@@ -209,11 +241,12 @@ type Block struct {
 func NewBlock() *Block {
 	return &Block{
 		Decls: map[string]Decl{},
+		Stmts: []Stmt{},
+		Types: map[string]*DeclStruct{},
 		isfn: false,
 	}
 }
 
-var globalFn map[string]FnCallback = map[string]FnCallback{}
 func (b *Block) findFn(idn string) (*DeclFn, bool) {
 	v, ok := b.Decls[idn]
 	if ok {
@@ -285,495 +318,671 @@ func (b *Block) defineVar(decl *DeclVar) error {
 	return nil
 }
 
-func peek_token(litem *ListItem[*Token], n int, ttype int) bool {
-	tmp := litem.advance(n)
-	if tmp == nil {
-		return false
-	}
-	return tmp.val.ttype == ttype
+type Parser struct {
+	scanner *Scanner
+	globalb *Block
+	inloop bool
 }
 
-func parse_ast_expr(expr *AstNode, t *Token) error {
+func NewParser(scanner *Scanner) *Parser {
+	return &Parser{
+		scanner: scanner,
+	}
+}
+
+func (p *Parser) Parse() (*Block, error) {
+	p.globalb = NewBlock()
+	if err := p.scanner.Next(); err != nil {
+		return nil, err
+	}
+	err := p.parse_block(p.globalb)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return p.globalb, nil
+}
+
+func (p *Parser) parse_block(b *Block) error {
+	for {
+		switch p.scanner.Token.ttype {
+		case TOKEN_TYPE_RB:
+			return nil
+		case TOKEN_TYPE_IF:
+			if err := p.parse_if(b); err != nil {
+				return err
+			}
+		case TOKEN_TYPE_WHILE:
+			if err := p.parse_while(b); err != nil {
+				return err
+			}
+		case TOKEN_TYPE_SWITCH:
+			if err := p.parse_switch(b); err != nil {
+				return err
+			}
+		case TOKEN_TYPE_DEF:
+			if err :=  p.parse_def(b); err != nil {
+				return err
+			}
+		case TOKEN_TYPE_RET:
+			if err := p.parse_ret(b); err != nil {
+				return err
+			}
+		case TOKEN_TYPE_IDN:
+			brk, err := p.parse_lexpr(b)
+			if err != nil {
+				return err
+			}
+			if brk {
+				break
+			}
+			fallthrough
+		default:
+			if err := p.parse_expr(); err != nil {
+				return err
+			}
+			b.Stmts = append(b.Stmts, currentExpr)
+		}
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+	}
+}
+
+func (p *Parser) parse_expr() error {
+	currentExpr = nil
+L:
+	for {
+		switch p.scanner.Token.ttype {
+		case TOKEN_TYPE_SC:
+			fallthrough
+		case TOKEN_TYPE_LB:
+			break L
+		case TOKEN_TYPE_LSB:
+			err := p.parse_array()
+			if err != nil {
+				return err
+			}
+		case TOKEN_TYPE_IDN:
+			err := p.parse_idn()
+			if err != nil {
+				return err
+			}
+		default:
+			if err := p.parse_ast_expr(currentExpr, p.scanner.Token); err != nil {
+				return err
+			}
+		}
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *Parser) parse_ast_expr(expr *AstNode, t *Token) error {
 	_, ok := precedence[t.ttype]
 	if !ok && t.ttype != TOKEN_TYPE_FN {
-		return fmt.Errorf("Error: invalid expression")
+		return fmt.Errorf("[parser] Error: invalid expression")
 	}
 	ast_expr(expr, t)
 	return nil
 }
 
-func parse_fnparam(litem *ListItem[*Token]) (*ListItem[*Token], error) {
-	var err error
-	currentExpr = nil
-	exit := false
-	lpcount := 0
-	for litem != nil {
-		token := litem.val
-		switch token.ttype {
-		case TOKEN_TYPE_LP:
-			lpcount++
-			if err = parse_ast_expr(currentExpr, token); err != nil {
-				return nil, err
-			}
-			break
-		case TOKEN_TYPE_RP:
-			if lpcount == 0 {
-				exit = true
-			} else {
-				lpcount--
-				if err = parse_ast_expr(currentExpr, token); err != nil {
-					return nil, err
-				}
-			}
-			break
-		case TOKEN_TYPE_COMMA:
-			exit = true
-			break
-		case TOKEN_TYPE_IDN:
-			litem, err = parse_idn(litem)
-			if err != nil {
-				return nil, err
-			}
-		default:
-			if err = parse_ast_expr(currentExpr, token); err != nil {
-				return nil, err
-			}
-			break
-		}
-		if exit { break }
-		litem = litem.next
-	}
-	return litem, nil
-}
-
-func parse_idn(litem *ListItem[*Token]) (*ListItem[*Token], error) {
-	var err error
-	token := litem.val
-	if litem.advance(1) != nil {
-		switch litem.next.val.ttype {
-		case TOKEN_TYPE_LP:
-			tmpexpr := currentExpr
-			ftoken := NewToken(TOKEN_TYPE_FN, token.val)
-			litem = litem.advance(2)
-			for litem != nil {
-				litem, err = parse_fnparam(litem)
-				if err != nil {
-					return nil, err
-				}
-				if currentExpr == nil {
-					break
-				}
-				ftoken.params = append(ftoken.params, currentExpr)
-				if litem == nil || litem.val.ttype == TOKEN_TYPE_RP {
-					break
-				}
-				litem = litem.next
-			}
-			if litem == nil || litem.val.ttype != TOKEN_TYPE_RP {
-				return nil, fmt.Errorf("Error: unclosed paranthesis in function call")
-			}
-			currentExpr = tmpexpr
-			if err = parse_ast_expr(currentExpr, ftoken); err != nil {
-				return nil, err
-			}
-			break
-		case TOKEN_TYPE_LSB:
-			aitoken := NewToken(TOKEN_TYPE_ARRAYI, token.val)
-			tmpexpr := currentExpr
-			currentExpr = nil
-			exit := false
-			litem = litem.advance(2)
-			for litem != nil {
-				token := litem.val
-				switch token.ttype {
-				case TOKEN_TYPE_RSB:
-					exit = true
-				case TOKEN_TYPE_COLON:
-					if len(aitoken.params) > 1 {
-						return nil, fmt.Errorf("Error: invalid array range index syntax")
-					}
-					aitoken.params = append(aitoken.params, currentExpr)
-					currentExpr = nil
-				case TOKEN_TYPE_IDN:
-					litem, err = parse_idn(litem)
-					if err != nil {
-						return nil, err
-					}
-				case TOKEN_TYPE_LSB:
-					litem, err = parse_array(litem)
-					if err != nil {
-						return nil, err
-					}
-				default:
-					if err = parse_ast_expr(currentExpr, token); err != nil {
-						return nil, err
-					}
-				}
-				if exit { break }
-				litem = litem.advance(1)
-			}
-			if currentExpr == nil || litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
-				return nil, fmt.Errorf("Error: invalid array index")
-			}
-			aitoken.params = append(aitoken.params, currentExpr)
-			currentExpr = tmpexpr
-			if err = parse_ast_expr(currentExpr, aitoken); err != nil {
-				return nil, err
-			}
-		case TOKEN_TYPE_ASSIGN:
-			// TODO implement assign inside expression
-		case TOKEN_TYPE_DOT:
-			sptoken := NewToken(TOKEN_TYPE_STRUCTP, litem.val.val)
-			litem = litem.advance(2)
-			if litem.val.ttype != TOKEN_TYPE_IDN {
-				return nil, fmt.Errorf("Error: invalid struct item syntax: invalid identifier")
-			}
-			sptoken.sprop = litem.val.val
-			if err = parse_ast_expr(currentExpr, sptoken); err != nil {
-				return nil, err
-			}
-		default:
-			if err = parse_ast_expr(currentExpr, token); err != nil {
-				return nil, err
-			}
-			break
-		}
-	} else {
-		if err = parse_ast_expr(currentExpr, token); err != nil {
-			return nil, err
-		}
-	}
-	return litem, nil
-}
-
-func parse_array(litem *ListItem[*Token]) (*ListItem[*Token], error) {
-	var err error
+func (p *Parser) parse_array() error {
 	tmpexpr := currentExpr
 	atoken := NewToken(TOKEN_TYPE_ARRAY, "")
-	litem = litem.advance(1)
-	for litem != nil {
+	if err := p.scanner.Skip(TOKEN_TYPE_LSB); err != nil {
+		return err
+	}
+	for {
 		currentExpr = nil
-		exit := false
-		for litem != nil {
-			token := litem.val
-			switch token.ttype {
+		addt := false
+L:
+		for {
+			switch p.scanner.Token.ttype {
 			case TOKEN_TYPE_RSB:
 				fallthrough
 			case TOKEN_TYPE_COMMA:
-				exit = true
+				addt = true
+				break L
 			case TOKEN_TYPE_LSB:
-				litem, err = parse_array(litem)
+				err := p.parse_array()
 				if err != nil {
-					return nil, err
+					return err
 				}
 			case TOKEN_TYPE_IDN:
-				litem, err = parse_idn(litem)
+				err := p.parse_idn()
 				if err != nil {
-					return nil, err
+					return err
 				}
 			default:
-				if err = parse_ast_expr(currentExpr, token); err != nil {
-					return nil, err
+				if err := p.parse_ast_expr(currentExpr, p.scanner.Token); err != nil {
+					return err
 				}
 			}
-			if exit { break }
-			litem = litem.advance(1)
+			if err := p.scanner.Next(); err != nil {
+				return err
+				//XXX: break
+			}
 		}
-		if exit {
+		if addt {
 			atoken.params = append(atoken.params, currentExpr)
 		}
-		if litem == nil || litem.val.ttype == TOKEN_TYPE_RSB {
+		if err := p.scanner.Next(); err != nil {
+			return err
+			//XXX: break
+		}
+		if p.scanner.Token.ttype == TOKEN_TYPE_RSB {
 			break
 		}
-		litem = litem.advance(1)
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
-		return nil, fmt.Errorf("Error: unclosed array")
+	if err := p.scanner.Skip(TOKEN_TYPE_RSB); err != nil {
+		return err
 	}
 	currentExpr = tmpexpr
-	if err := parse_ast_expr(currentExpr, atoken); err != nil {
-		return nil, err
+	if err := p.parse_ast_expr(currentExpr, atoken); err != nil {
+		return err
 	}
-	return litem, nil
+	return nil
 }
 
-func parse_expr(litem *ListItem[*Token]) (*ListItem[*Token], error) {
+func (p *Parser) parse_idn() error {
+	var err error
+
+	token := p.scanner.Token
+	if p.scanner.Peek(1, TOKEN_TYPE_LP) {
+		tmpexpr := currentExpr
+		ftoken := NewToken(TOKEN_TYPE_FN, token.val)
+		if err = p.scanner.Advance(2); err != nil {
+			return err
+		}
+		for {
+			err = p.parse_fnparam()
+			if err != nil {
+				return err
+			}
+			if currentExpr == nil {
+				break
+			}
+			ftoken.params = append(ftoken.params, currentExpr)
+			if p.scanner.Token.ttype == TOKEN_TYPE_RP {
+				break
+			}
+			if err = p.scanner.Next(); err != nil {
+				return err
+			}
+		}
+		if p.scanner.Token.ttype != TOKEN_TYPE_RP {
+			return fmt.Errorf("[parser] Error: unclosed paranthesis in function call")
+		}
+		currentExpr = tmpexpr
+		if err = p.parse_ast_expr(currentExpr, ftoken); err != nil {
+			return err
+		}
+	} else if p.scanner.Peek(1, TOKEN_TYPE_LSB) {
+		aitoken := NewToken(TOKEN_TYPE_ARRAYI, token.val)
+		tmpexpr := currentExpr
+		currentExpr = nil
+		if err := p.scanner.Advance(2); err != nil {
+			return err
+		}
+L:
+		for {
+			token := p.scanner.Token
+			switch token.ttype {
+			case TOKEN_TYPE_RSB:
+				break L
+			case TOKEN_TYPE_COLON:
+				if len(aitoken.params) > 1 {
+					return fmt.Errorf("[parser] Error: invalid array range index syntax")
+				}
+				aitoken.params = append(aitoken.params, currentExpr)
+				currentExpr = nil
+			case TOKEN_TYPE_IDN:
+				err = p.parse_idn()
+				if err != nil {
+					return err
+				}
+			case TOKEN_TYPE_LSB:
+				err = p.parse_array()
+				if err != nil {
+					return err
+				}
+			default:
+				if err = p.parse_ast_expr(currentExpr, token); err != nil {
+					return err
+				}
+			}
+			if err := p.scanner.Next(); err != nil {
+				return err
+			}
+		}
+		if currentExpr == nil || p.scanner.Token.ttype != TOKEN_TYPE_RSB {
+			return fmt.Errorf("[parser] Error: invalid array index")
+		}
+		aitoken.params = append(aitoken.params, currentExpr)
+		currentExpr = tmpexpr
+		if err = p.parse_ast_expr(currentExpr, aitoken); err != nil {
+			return err
+		}
+	} else if p.scanner.Peek(1, TOKEN_TYPE_DOT) {
+		sptoken := NewToken(TOKEN_TYPE_STRUCTP, p.scanner.Token.val)
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+		if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+			return fmt.Errorf("[parser] Error: invalid struct item syntax: invalid identifier")
+		}
+		sptoken.sprop = p.scanner.Token.val
+		if err = p.parse_ast_expr(currentExpr, sptoken); err != nil {
+			return err
+		}
+	} else {
+		if err = p.parse_ast_expr(currentExpr, token); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *Parser) parse_fnparam() error {
 	var err error
 	currentExpr = nil
-	exit := false
-	for litem != nil {
-		token := litem.val
+	lpcount := 0
+L:
+	for {
+		token := p.scanner.Token
 		switch token.ttype {
-		case TOKEN_TYPE_SC:
-			fallthrough
-		case TOKEN_TYPE_LB:
-			exit = true
-			break
-		case TOKEN_TYPE_LSB:
-			litem, err = parse_array(litem)
-			if err != nil {
-				return nil, err
+		case TOKEN_TYPE_LP:
+			lpcount++
+			if err = p.parse_ast_expr(currentExpr, token); err != nil {
+				return err
 			}
-			break
+		case TOKEN_TYPE_RP:
+			if lpcount == 0 {
+				break L
+			} else {
+				lpcount--
+				if err = p.parse_ast_expr(currentExpr, token); err != nil {
+					return err
+				}
+			}
+		case TOKEN_TYPE_COMMA:
+			break L
 		case TOKEN_TYPE_IDN:
-			litem, err = parse_idn(litem)
+			err = p.parse_idn()
 			if err != nil {
-				return nil, err
+				return err
 			}
-			break
 		default:
-			if err = parse_ast_expr(currentExpr, token); err != nil {
-				return nil, err
+			if err = p.parse_ast_expr(currentExpr, token); err != nil {
+				return err
 			}
 			break
 		}
-		if exit { break }
-		litem = litem.advance(1)
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
 	}
-	return litem, nil
+	return nil
 }
 
-func parse_if(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+func (p *Parser) parse_lexpr(b *Block) (bool, error) {
 	var err error
-	litem, err = parse_expr(litem.advance(1))
-	if err != nil {
-		return nil, err
+	var indexexpr *AstNode
+
+	pass := true
+	isarrayitem := false
+	idn := p.scanner.Token.val
+	token := p.scanner.Token
+	if p.scanner.Peek(1, TOKEN_TYPE_LSB) {
+		if err = p.scanner.Advance(2); err != nil {
+			return false, err
+		}
+		currentExpr = nil
+L:
+		for {
+			token := p.scanner.Token
+			switch token.ttype {
+			case TOKEN_TYPE_RSB:
+				break L
+			case TOKEN_TYPE_IDN:
+				err = p.parse_idn()
+				if err != nil {
+					return false, err
+				}
+			default:
+				if err = p.parse_ast_expr(currentExpr, token); err != nil {
+					return false, err
+				}
+			}
+			if err = p.scanner.Next(); err != nil {
+				return false, err
+			}
+		}
+		if p.scanner.Token.ttype != TOKEN_TYPE_RSB {
+			return false, fmt.Errorf("[parser] Error: invalid array index syntax: missing ']'")
+		}
+		indexexpr = currentExpr
+		isarrayitem = true
+		pass = false
 	}
-	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
-		return nil, fmt.Errorf("Error: invalid if syntax")
+	if p.scanner.Peek(1, TOKEN_TYPE_ASSIGN) {
+		//FIXME if struct type is not present it should return an error
+		if p.scanner.Peek(2, TOKEN_TYPE_IDN) && p.scanner.Peek(3, TOKEN_TYPE_LB) {
+			err = p.parse_assign_struct(b)
+			if err != nil {
+				return false, err
+			}
+		} else {
+			if err = p.scanner.Advance(2); err != nil {
+				return false, err
+			}
+			err = p.parse_expr()
+			if err != nil {
+				return false, err
+			}
+			stmt := NewStmtAssign(idn, currentExpr)
+			if isarrayitem {
+				stmt.isarrayitem = isarrayitem
+				stmt.indexexpr = indexexpr
+			}
+			b.Stmts = append(b.Stmts, stmt)
+		}
+		return true, nil
+	} else if p.scanner.Peek(1, TOKEN_TYPE_DEFOP) {
+		idn := p.scanner.Token.val
+		if err = p.scanner.Advance(2); err != nil {
+			return false, err
+		}
+		err = p.parse_expr()
+		if err != nil {
+			return false, err
+		}
+		stmt := &StmtDefOp{idn, VAR_TYPE_AUTO, currentExpr, false, p.inloop}
+		b.Stmts = append(b.Stmts, stmt)
+		return true, nil
+	}
+	if pass {
+		//XXX: dirty hack
+		p.scanner.Token = token
+		return false, nil
+	}
+	return false, nil
+}
+
+func (p *Parser) parse_assign_struct(b *Block) error {
+	var err error
+
+	idn := p.scanner.Token.val
+	if err = p.scanner.Advance(2); err != nil {
+		return err
+	}
+	typeIdn := p.scanner.Token.val
+	stmt := &StmtAssignStruct{idn, typeIdn, map[string]*AstNode{}}
+	if err = p.scanner.Advance(2); err != nil {
+		return err
+	}
+	for {
+		if p.scanner.Token.ttype != TOKEN_TYPE_IDN || !p.scanner.Peek(1, TOKEN_TYPE_ASSIGN) {
+			return fmt.Errorf("[parser] Error: invalid struct assign syntax: invalid identifier")
+		}
+		pidn := p.scanner.Token.val
+		if err = p.scanner.Advance(2); err != nil {
+			return err
+		}
+		currentExpr = nil
+L:
+		for {
+			token := p.scanner.Token
+			switch token.ttype {
+			case TOKEN_TYPE_COMMA:
+				fallthrough
+			case TOKEN_TYPE_RB:
+				stmt.properties[pidn] = currentExpr
+				break L
+			case TOKEN_TYPE_LSB:
+				err = p.parse_array()
+				if err != nil {
+					return err
+				}
+			case TOKEN_TYPE_IDN:
+				err = p.parse_idn()
+				if err != nil {
+					return err
+				}
+			default:
+				if err = p.parse_ast_expr(currentExpr, token); err != nil {
+					return err
+				}
+			}
+			if err = p.scanner.Next(); err != nil {
+				return err
+			}
+		}
+		if p.scanner.Token.ttype == TOKEN_TYPE_RB {
+			break
+		}
+		if err = p.scanner.Next(); err != nil {
+			return err
+		}
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_RB {
+		return fmt.Errorf("[parser] Error: invalid struct assign syntax")
+	}
+	if err = p.scanner.Next(); err != nil {
+		return err
+	}
+	b.Stmts = append(b.Stmts, stmt)
+	return nil
+}
+
+func (p *Parser) parse_if(b *Block) error {
+	var err error
+
+	if err = p.scanner.Next(); err != nil {
+		return err
+	}
+	if err = p.parse_expr(); err != nil {
+		return err
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_LB {
+		return fmt.Errorf("[parser] Error: invalid if syntax")
 	}
 	condition := currentExpr
 	ifb := NewBlock()
 	ifb.prev = b
-	litem, err = parse_block(litem.advance(1), ifb)
-	if err != nil {
-		return nil, err
+	if err = p.scanner.Next(); err != nil {
+		return err
+	}
+	if err = p.parse_block(ifb); err != nil {
+		return err
 	}
 	ifstmt := NewStmtIf(condition, ifb)
-	if peek_token(litem, 1, TOKEN_TYPE_ELSE) {
-		if !peek_token(litem, 2, TOKEN_TYPE_LB) { 
-			return nil, fmt.Errorf("Error: invalid else syntax")
+	if p.scanner.Peek(1, TOKEN_TYPE_ELSE) {
+		if p.scanner.Peek(2, TOKEN_TYPE_LB) {
+			return fmt.Errorf("[parser] Error: invalid else syntax")
 		}
 		elseb := NewBlock()
 		elseb.prev = b
-		litem, err = parse_block(litem.advance(3), elseb)
-		if err != nil {
-			return nil, err
+		if err = p.scanner.Advance(3); err != nil {
+			return err
+		}
+		if err = p.parse_block(elseb); err != nil {
+			return err
 		}
 		ifstmt.stmtElse = elseb
 	}
 	b.Stmts = append(b.Stmts, ifstmt)
-	return litem, nil
+	return nil
 }
 
-var inloop = false
-func parse_while(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+func (p *Parser) parse_while(b *Block) error {
 	var err error
-	litem, err = parse_expr(litem.advance(1))
-	if err != nil {
-		return nil, err
+
+	if err = p.scanner.Next(); err != nil {
+		return err
 	}
-	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
-		return nil, fmt.Errorf("Error: invalid while syntax")
+	if err = p.parse_expr(); err != nil {
+		return err
 	}
-	inloop = true
+	if p.scanner.Token.ttype != TOKEN_TYPE_LB {
+		return fmt.Errorf("[parser] Error: invalid while syntax")
+	}
+	if err = p.scanner.Next(); err != nil {
+		return err
+	}
+	p.inloop = true
 	condition := currentExpr
 	whileb := NewBlock()
 	whileb.prev = b
-	litem, err = parse_block(litem.advance(1), whileb)
-	if err != nil {
-		return nil, err
+	if err = p.parse_block(whileb); err != nil {
+		return err
 	}
-	inloop = false
+	p.inloop = false
 	whilestmt := NewStmtWhile(condition, whileb)
 	b.Stmts = append(b.Stmts, whilestmt)
-	return litem, nil
+	return nil
 }
 
-type StmtSwitchCase struct {
-	expr *AstNode
-	block *Block
-}
-
-type StmtSwitch struct {
-	expr *AstNode
-	caseChain []*StmtSwitchCase
-	defaultCase *StmtSwitchCase
-}
-
-func (s *StmtSwitch) Type() int {
-	return STMT_SWITCH
-}
-
-func parse_switch(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
+func (p *Parser) parse_switch(b *Block) error {
 	var err error
-	litem, err = parse_expr(litem.advance(1))
-	if err != nil {
-		return nil, err
+
+	if err = p.scanner.Next(); err != nil {
+		return err
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_LB {
-		return nil, fmt.Errorf("Error: invalid switch syntax expecting block")
+	if err = p.parse_expr(); err != nil {
+		return err
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_LB {
+		return fmt.Errorf("[parser] Error: invalid switch syntax expecting block")
 	}
 	if currentExpr == nil {
-		return nil, fmt.Errorf("Error: invalid switch syntax expecting expression")
+		return fmt.Errorf("[parser] Error: invalid switch syntax expecting expression")
 	}
 	stmt := &StmtSwitch{currentExpr, []*StmtSwitchCase{}, nil}
-	litem = litem.advance(1)
+	if err = p.scanner.Next(); err != nil {
+		return err
+	}
 	defaultc := 0
-	exit := false
-	for litem != nil {
+L:
+	for {
+		var caseexpr *AstNode
+
 		iscase := false
-		switch litem.val.ttype {
+		switch p.scanner.Token.ttype {
 		case TOKEN_TYPE_CASE:
 			iscase = true
 		case TOKEN_TYPE_DEFAULT:
 			if defaultc > 0 {
-				return nil, fmt.Errorf("Error: already defined default case in switch")
+				return fmt.Errorf("[parser] Error: already defined default case in switch")
 			}
 			iscase = false
 			defaultc++
 		case TOKEN_TYPE_RB:
-			exit = true
+			break L
 		default:
-			return nil, fmt.Errorf("Error: invalid switch syntax expecting case")
+			return fmt.Errorf("[parser] Error: invalid switch syntax expecting case")
 		}
-		if exit {
-			break
-		}
-		var caseexpr *AstNode
 		if iscase {
-			litem, err = parse_expr(litem.advance(1))
-			if err != nil {
-				return nil, err
+			if err = p.scanner.Next(); err != nil {
+				return err
+			}
+			if err = p.parse_expr(); err != nil {
+				return err
 			}
 			if currentExpr == nil {
-				return nil, fmt.Errorf("Error: invalid switch case syntax expecting expression")
+				return fmt.Errorf("[parser] Error: invalid switch case syntax expecting expression")
 			}
 			caseexpr = currentExpr
 		} else {
-			litem = litem.advance(1)
+			if err = p.scanner.Next(); err != nil {
+				return err
+			}
 		}
-		if litem == nil || litem.val.ttype != TOKEN_TYPE_LB {
-			return nil, fmt.Errorf("Error: invalid switch case syntax expecting block")
+		if p.scanner.Token.ttype != TOKEN_TYPE_LB {
+			return fmt.Errorf("[parser] Error: invalid switch case syntax expecting block")
 		}
 		caseb := NewBlock()
 		caseb.prev = b
-		litem, err = parse_block(litem.advance(1), caseb)
-		if err != nil {
-			return nil, err
+		if err = p.scanner.Next(); err != nil {
+			return err
+		}
+		if err = p.parse_block(caseb); err != nil {
+			return err
 		}
 		casestmt := &StmtSwitchCase{caseexpr, caseb}
-		if litem == nil || litem.val.ttype != TOKEN_TYPE_RB {
-			return nil, fmt.Errorf("Error: invalid switch case syntax block with no end")
+		if p.scanner.Token.ttype != TOKEN_TYPE_RB {
+			return fmt.Errorf("[parser] Error: invalid switch case syntax block with no end")
 		}
 		if iscase {
 			stmt.caseChain = append(stmt.caseChain, casestmt)
 		} else {
 			stmt.defaultCase = casestmt
 		}
-		litem = litem.advance(1)
+		if err = p.scanner.Next(); err != nil {
+			return err
+		}
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_RB {
-		return nil, fmt.Errorf("Error: invalid switch syntax block with no end")
+	if p.scanner.Token.ttype != TOKEN_TYPE_RB {
+		return fmt.Errorf("[parser] Error: invalid switch syntax block with no end")
 	}
 	b.Stmts = append(b.Stmts, stmt)
-	return litem, nil
+	return nil
 }
 
-func parse_def_fn(fidn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	var err error
-	litem = litem.advance(1)
-	fnparams := []*DeclVar{}
-	if litem != nil && litem.val.ttype != TOKEN_TYPE_RP {
-		parami := 0
-		for litem != nil {
-			token := litem.val
-			if token.ttype != TOKEN_TYPE_IDN {
-				return nil, fmt.Errorf("Error: invalid syntax of function definition invalid parameters")
-			}
-			pvar := NewDeclVar(token.val, VAR_TYPE_AUTO)
-			pvar.fnparam = true
-			pvar.parami = parami
-			parami++
-			if !peek_token(litem, 1, TOKEN_TYPE_COLON) {
-				return nil, fmt.Errorf("Error: invalid syntax of function definition missing type")
-			}
-			litem = litem.advance(2)
-			if litem == nil {
-				return nil, fmt.Errorf("Error: invalid syntax of function definition missing type")
-			}
-			switch litem.val.ttype {
-			case TOKEN_TYPE_INT:
-				pvar.vtype = VAR_TYPE_INT
-			case TOKEN_TYPE_STRING:
-				pvar.vtype = VAR_TYPE_STRING
-			case TOKEN_TYPE_BYTE:
-				pvar.vtype = VAR_TYPE_BYTE
-			default:
-				return nil, fmt.Errorf("Error: invalid syntax of function definition invalid type")
-			}
-			fnparams = append(fnparams, pvar)
-			if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
-				litem = litem.advance(2)
-				continue
-			} else if peek_token(litem, 1, TOKEN_TYPE_RP) {
-				litem = litem.advance(1)
+func (p *Parser) parse_def(b *Block) error {
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	if p.scanner.Token.ttype == TOKEN_TYPE_LP {
+		return p.parse_def_enum(b)
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+		return fmt.Errorf("[parser] Error: invalid defintion syntax: missing identifier")
+	}
+	idn := p.scanner.Token.val
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	switch p.scanner.Token.ttype {
+	case TOKEN_TYPE_LP:
+		return p.parse_def_fn(idn, b)
+	case TOKEN_TYPE_LB:
+		return p.parse_def_struct(idn, b)
+	default:
+		/*
+		var idns []string
+		for {
+			idns = append(idns, idn)
+			if p.scanner.Token.ttype != TOKEN_TYPE_COMMA {
 				break
 			}
-			return nil, fmt.Errorf("Error: invalid syntax of function definition")
+			if err := p.scanner.Next(); err != nil {
+				return err
+			}
+			idn = p.scanner.Token.val
+			if err := p.scanner.Next(); err != nil {
+				return err
+			}
 		}
+		*/
+		return p.parse_def_var(idn, b)
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_RP {
-		return nil, fmt.Errorf("Error: invalid syntax of function definition missing parenthesis")
-	}
-	litem = litem.advance(1)
-	rettype := RET_NIL
-	var rettypestr string
-	if litem.val.ttype == TOKEN_TYPE_COLON {
-		litem = litem.advance(1)
-		if litem == nil {
-			return nil, fmt.Errorf("Error: function return type is not set")
-		}
-		switch litem.val.ttype {
-		case TOKEN_TYPE_INT:
-			rettype = VAR_TYPE_INT
-		case TOKEN_TYPE_STRING:
-			rettype = VAR_TYPE_STRING
-		case TOKEN_TYPE_BYTE:
-			rettype = VAR_TYPE_BYTE
-		default:
-			return nil, fmt.Errorf("Error: function return type is invalid")
-		}
-		litem = litem.advance(1)
-	}
-	if !peek_token(litem, 0, TOKEN_TYPE_LB) {
-		return nil, fmt.Errorf("Error: function definition missing block")
-	}
-	litem = litem.advance(1)
-	fnb := NewBlock()
-	fnb.prev = b
-	fnb.isfn = true
-	litem, err = parse_block(litem, fnb)
-	if err != nil {
-		return nil, err
-	}
-	fndecl := NewDeclFn(fidn, fnb, fnparams)
-	fndecl.rettype = rettype
-	fndecl.rettypestr = rettypestr
-	b.Stmts = append(b.Stmts, fndecl)
-	return litem, nil
 }
 
-func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	if litem.val.ttype != TOKEN_TYPE_COLON {
-		return nil, fmt.Errorf("Error: invalid var definition syntax")
+func (p *Parser) parse_def_var(idn string, b *Block) error {
+	if p.scanner.Token.ttype != TOKEN_TYPE_COLON {
+		return fmt.Errorf("[parser] Error: invalid var definition syntax")
 	}
-	litem = litem.advance(1)
-	if litem == nil {
-		return nil, fmt.Errorf("Error: invalid var definition syntax: missing var type")
+	if err := p.scanner.Next(); err != nil {
+		if errors.Is(err, io.EOF) {
+			return fmt.Errorf("[parser] Error: invalid var definition syntax: missing var type")
+		}
+		return err
 	}
 	dvar := NewDeclVar(idn, VAR_TYPE_AUTO)
-	switch litem.val.ttype {
+	switch p.scanner.Token.ttype {
 	case TOKEN_TYPE_INT:
 		dvar.vtype = VAR_TYPE_INT
 	case TOKEN_TYPE_STRING:
@@ -781,42 +990,305 @@ func parse_def_var(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*To
 	case TOKEN_TYPE_BYTE:
 		dvar.vtype = VAR_TYPE_BYTE
 	default:
-		if _, ok := global.Types[litem.val.val]; ok {
+		if _, ok := p.globalb.Types[p.scanner.Token.val]; ok {
 			dvar.vtype = VAR_TYPE_STRUCT
-			dvar.vtypestr = litem.val.val
+			dvar.vtypestr = p.scanner.Token.val
 		} else {
-			return nil, fmt.Errorf("Error: invalid var definition syntax: invalid var type")
+			return fmt.Errorf("[parser] Error: invalid var definition syntax: invalid var type")
 		}
 	}
-	litem = litem.advance(1)
-	if litem.val.ttype == TOKEN_TYPE_LSB {
-		if !peek_token(litem, 1, TOKEN_TYPE_NUMBER) {
-			return nil, fmt.Errorf("Error: invalid array definition: array length needs to be a number")
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	if p.scanner.Token.ttype == TOKEN_TYPE_LSB {
+		if !p.scanner.Peek(1, TOKEN_TYPE_NUMBER) {
+			return fmt.Errorf("[parser] Error: invalid array definition: array length needs to be a number")
 		}
-		if !peek_token(litem, 2, TOKEN_TYPE_RSB) {
-			return nil, fmt.Errorf("Error: invalid array defnition syntax")
+		if !p.scanner.Peek(2, TOKEN_TYPE_RSB) {
+			fmt.Printf("p.scanner.Token: %v\n", p.scanner.Token)
+			return fmt.Errorf("[parser] Error: invalid array definition syntax")
 		}
-		litem = litem.advance(1)
-		arrlen, err := strconv.ParseInt(litem.val.val, 10, 32)
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+		arrlen, err := strconv.ParseInt(p.scanner.Token.val, 10, 32)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		dvar.arrlen = int(arrlen)
 		dvar.isarray = true
-		litem= litem.advance(2)
+		if err := p.scanner.Advance(2); err != nil {
+			if errors.Is(err, io.EOF) {
+				return fmt.Errorf("[parser] Error: invalid var definition syntax")
+			}
+			return err
+		}
 	}
-	if litem == nil {
-		return nil, fmt.Errorf("Error: invalid var definition syntax")
-	}
-	if litem.val.ttype == TOKEN_TYPE_LB && peek_token(litem, 1, TOKEN_TYPE_RB) {
+	if p.scanner.Token.ttype == TOKEN_TYPE_LB && p.scanner.Peek(1, TOKEN_TYPE_RB) {
 		dvar.dalloc = true
-		litem = litem.advance(2)
+		if err := p.scanner.Advance(2); err != nil {
+			if errors.Is(err, io.EOF) {
+				return fmt.Errorf("[parser] Error: invalid var definition syntax: missing semi colon")
+			}
+			return err
+		}
 	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_SC {
-		return nil, fmt.Errorf("Error: invalid var definition syntax: missing semi colon")
+	if p.scanner.Token.ttype != TOKEN_TYPE_SC {
+		return fmt.Errorf("[parser] Error: invalid var definition syntax: missing semi colon")
 	}
 	b.Stmts = append(b.Stmts, dvar)
-	return litem, nil
+	return nil
+}
+
+func (p *Parser) parse_def_fn(fidn string, b *Block) error {
+	var err error
+
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	fnparams := []*DeclVar{}
+	if p.scanner.Token.ttype != TOKEN_TYPE_RP {
+		parami := 0
+		for {
+			token := p.scanner.Token
+			if token.ttype != TOKEN_TYPE_IDN {
+				return fmt.Errorf("[parser] Error: invalid syntax of function definition invalid parameters")
+			}
+			pvar := NewDeclVar(token.val, VAR_TYPE_AUTO)
+			pvar.fnparam = true
+			pvar.parami = parami
+			parami++
+			if !p.scanner.Peek(1, TOKEN_TYPE_COLON) {
+				return fmt.Errorf("[parser] Error: invalid syntax of function definition missing type")
+			}
+			if err := p.scanner.Advance(2); err != nil {
+				if errors.Is(err, io.EOF) {
+					return fmt.Errorf("[parser] Error: invalid syntax of function definition missing type")
+				}
+				return err
+			}
+			switch p.scanner.Token.ttype {
+			case TOKEN_TYPE_INT:
+				pvar.vtype = VAR_TYPE_INT
+			case TOKEN_TYPE_STRING:
+				pvar.vtype = VAR_TYPE_STRING
+			case TOKEN_TYPE_BYTE:
+				pvar.vtype = VAR_TYPE_BYTE
+			default:
+				return fmt.Errorf("[parser] Error: invalid syntax of function definition invalid type")
+			}
+			fnparams = append(fnparams, pvar)
+			if p.scanner.Peek(1, TOKEN_TYPE_COMMA) {
+				if err := p.scanner.Advance(2); err != nil {
+					return err
+				}
+				continue
+			} else if p.scanner.Peek(1, TOKEN_TYPE_RP) {
+				if err := p.scanner.Next(); err != nil {
+					return err
+				}
+				break
+			}
+			return fmt.Errorf("[parser] Error: invalid syntax of function definition")
+		}
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_RP {
+		return fmt.Errorf("[parser] Error: invalid syntax of function definition missing parenthesis")
+	}
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	rettype := RET_NIL
+	var rettypestr string
+	if p.scanner.Token.ttype == TOKEN_TYPE_COLON {
+		if err := p.scanner.Next(); err != nil {
+			if errors.Is(err, io.EOF) {
+				return fmt.Errorf("[parser] Error: function return type is not set")
+			}
+			return err
+		}
+		switch p.scanner.Token.ttype {
+		case TOKEN_TYPE_INT:
+			rettype = VAR_TYPE_INT
+		case TOKEN_TYPE_STRING:
+			rettype = VAR_TYPE_STRING
+		case TOKEN_TYPE_BYTE:
+			rettype = VAR_TYPE_BYTE
+		default:
+			return fmt.Errorf("[parser] Error: function return type is invalid")
+		}
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_LB {
+		return fmt.Errorf("[parser] Error: function definition missing block")
+	}
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	fnb := NewBlock()
+	fnb.prev = b
+	fnb.isfn = true
+	if err = p.parse_block(fnb); err != nil {
+		return err
+	}
+	fndecl := NewDeclFn(fidn, fnb, fnparams)
+	fndecl.rettype = rettype
+	fndecl.rettypestr = rettypestr
+	b.Stmts = append(b.Stmts, fndecl)
+	return nil
+}
+
+func (p *Parser) parse_def_struct(idn string, b *Block) error {
+	sdecl := &DeclStruct{
+		idn: idn,
+		properties: map[string]*DeclVar{},
+	}
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	parami := 0
+	for {
+		vdeclidns := []string{}
+		for {
+			if p.scanner.Token.ttype == TOKEN_TYPE_SC || p.scanner.Token.ttype == TOKEN_TYPE_RB {
+				break
+			}
+			if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+				return fmt.Errorf("[parser] Error: invalid struct syntax: invalid identifier")
+			}
+			if p.scanner.Peek(1, TOKEN_TYPE_COMMA) {
+				vdeclidns = append(vdeclidns, p.scanner.Token.val)
+				if err := p.scanner.Advance(2); err != nil {
+					return err
+				}
+				continue
+			}
+			if p.scanner.Peek(1, TOKEN_TYPE_COLON) {
+				if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+					return fmt.Errorf("[parser] Error: invalid struct syntax: invalid variable type")
+				}
+				vdeclidns = append(vdeclidns, p.scanner.Token.val)
+				if err := p.scanner.Advance(2); err != nil {
+					return err
+				}
+				for _, vidn := range vdeclidns {
+					var vtype int
+					var err error
+
+					if vtype, err = token_to_vtype(p.scanner.Token); err != nil {
+						return err
+					}
+					dvar := NewDeclVar(vidn, vtype)
+					if p.scanner.Peek(1, TOKEN_TYPE_LSB) {
+						var index int64
+
+						if err := p.scanner.Advance(2); err != nil {
+							return err
+						}
+						if p.scanner.Token.ttype != TOKEN_TYPE_NUMBER {
+							return fmt.Errorf("[parser] Error: invalid struct syntax: invalid array expecting number")
+						}
+						if !p.scanner.Peek(1, TOKEN_TYPE_RSB) {
+							return fmt.Errorf("[parser] Error: invalid struct syntax: invalid array expecting ]")
+						}
+						if index, err = strconv.ParseInt(p.scanner.Token.val, 10, 32); err != nil {
+							return err
+						}
+						dvar.arrlen = int(index)
+						dvar.isarray = true
+						if err := p.scanner.Next(); err != nil {
+							return err
+						}
+					}
+					dvar.parami = parami
+					parami++
+					sdecl.properties[vidn] = dvar
+				}
+			}
+			if err := p.scanner.Next(); err != nil {
+				return err
+			}
+		}
+		if p.scanner.Token.ttype == TOKEN_TYPE_RB {
+			break
+		}
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_RB {
+		return fmt.Errorf("[parser] Error: invalid struct syntax")
+	}
+	b.Stmts = append(b.Stmts, sdecl)
+	p.globalb.Types[idn] = sdecl
+	return nil
+}
+
+func (p *Parser) parse_def_enum(b *Block) error {
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	iotac := -1
+	for {
+		if p.scanner.Token.ttype != TOKEN_TYPE_IDN {
+			return fmt.Errorf("[parser] Error: invalid def enum syntax expecting identifier")
+		}
+		idn := p.scanner.Token.val
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+		if iotac < 0 {
+			if p.scanner.Token.ttype != TOKEN_TYPE_EQ && !p.scanner.Peek(1, TOKEN_TYPE_IOTA) {
+				return fmt.Errorf("[parser] Error: invalid def eum syntax expecting start of enum")
+			}
+			if err := p.scanner.Advance(2); err != nil {
+				if errors.Is(err, io.EOF) {
+					return fmt.Errorf("[parser] Error: invalid def eum syntax expecting comma")
+				}
+				return err
+			}
+		}
+		if p.scanner.Token.ttype != TOKEN_TYPE_COMMA {
+			return fmt.Errorf("[parser] Error: invalid def eum syntax expecting comma")
+		}
+		dvar := NewDeclVar(idn, VAR_TYPE_INT)
+		dvar.allocation = ALLOC_TYPE_STATIC
+		iotac++
+		dvar.val = iotac
+		b.Stmts = append(b.Stmts, dvar)
+		if err := p.scanner.Next(); err != nil {
+			return err
+		}
+		if p.scanner.Token.ttype == TOKEN_TYPE_RP {
+			break
+		}
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_RP {
+		return fmt.Errorf("[parser] Error: invalid def eum syntax missing parenthesis")
+	}
+	if err := p.scanner.Next(); err != nil {
+		return err
+	}
+	if p.scanner.Token.ttype != TOKEN_TYPE_SC {
+		return fmt.Errorf("[parser] Error: invalid def eum syntax missing semi colon")
+	}
+	return nil
+}
+
+func (p *Parser) parse_ret(b *Block) error {
+	var err error
+
+	if err := p.scanner.Next(); err != nil {
+		return fmt.Errorf("[parser] Error: invalid syntax for ret")
+	}
+	if err = p.parse_expr(); err != nil {
+		return err
+	}
+	stmtret := &StmtRet{currentExpr}
+	b.Stmts = append(b.Stmts, stmtret)
+	return err
 }
 
 func token_to_vtype(t *Token) (int, error) {
@@ -830,343 +1302,4 @@ func token_to_vtype(t *Token) (int, error) {
 	default:
 		return -1, fmt.Errorf("Error: token is not a valid variable type")
 	}
-}
-
-func parse_def_struct(idn string, litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	sdecl := &DeclStruct{
-		idn: idn,
-		properties: map[string]*DeclVar{},
-	}
-	litem = litem.advance(1)
-	parami := 0
-	for litem != nil {
-		vdeclidns := []string{}
-		for litem != nil {
-			if litem.val.ttype == TOKEN_TYPE_SC || litem.val.ttype == TOKEN_TYPE_RB {
-				break
-			}
-			if litem.val.ttype != TOKEN_TYPE_IDN {
-				return nil, fmt.Errorf("Error: invalid struct syntax: invalid identifier")
-			}
-			if peek_token(litem, 1, TOKEN_TYPE_COMMA) {
-				vdeclidns = append(vdeclidns, litem.val.val)
-				litem = litem.advance(2)
-				continue
-			}
-			if peek_token(litem, 1, TOKEN_TYPE_COLON) {
-				if litem.val.ttype != TOKEN_TYPE_IDN {
-					return nil, fmt.Errorf("Error: invalid struct syntax: invalid variable type")
-				}
-				vdeclidns = append(vdeclidns, litem.val.val)
-				litem = litem.advance(2)
-				for _, vidn := range vdeclidns {
-					vtype, err := token_to_vtype(litem.val)
-					if err != nil {
-						return nil, err
-					}
-					dvar := NewDeclVar(vidn, vtype)
-					if peek_token(litem, 1, TOKEN_TYPE_LSB) {
-						litem = litem.advance(2)
-						if !peek_token(litem, 0, TOKEN_TYPE_NUMBER) {
-							return nil, fmt.Errorf("Error: invalid struct syntax: invalid array expecting number")
-						}
-						if !peek_token(litem, 1, TOKEN_TYPE_RSB) {
-							return nil, fmt.Errorf("Error: invalid struct syntax: invalid array expecting ]")
-						}
-						index, err := strconv.ParseInt(litem.val.val, 10, 32)
-						if err != nil {
-							return nil, err
-						}
-						dvar.arrlen = int(index)
-						dvar.isarray = true
-						litem = litem.advance(1)
-					}
-					dvar.parami = parami
-					parami++
-					sdecl.properties[vidn] = dvar
-				}
-			}
-			litem = litem.advance(1)
-		}
-		if litem.val.ttype == TOKEN_TYPE_RB {
-			break
-		}
-		litem = litem.advance(1)
-	}
-	if litem.val.ttype != TOKEN_TYPE_RB {
-		return nil, fmt.Errorf("Error: invalid struct syntax")
-	}
-	b.Stmts = append(b.Stmts, sdecl)
-	global.Types[idn] = sdecl
-	return litem, nil
-}
-
-func parse_def_enum(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	litem = litem.advance(1)
-	iotac := -1
-	for litem != nil {
-		if litem.val.ttype != TOKEN_TYPE_IDN {
-			return nil, fmt.Errorf("Error: invalid def enum syntax expecting identifier")
-		}
-		idn := litem.val.val
-		litem = litem.advance(1)
-		if iotac < 0 {
-			if litem.val.ttype != TOKEN_TYPE_EQ && !peek_token(litem, 1, TOKEN_TYPE_IOTA) {
-				return nil, fmt.Errorf("Error: invalid def eum syntax expecting start of enum")
-			}
-			litem = litem.advance(2)
-		}
-		if litem == nil || litem.val.ttype != TOKEN_TYPE_COMMA {
-			return nil, fmt.Errorf("Error: invalid def eum syntax expecting comma")
-		}
-		dvar := NewDeclVar(idn, VAR_TYPE_INT)
-		dvar.allocation = ALLOC_TYPE_STATIC
-		iotac++
-		dvar.val = iotac
-		b.Stmts = append(b.Stmts, dvar)
-		litem = litem.advance(1)
-		if litem.val.ttype == TOKEN_TYPE_RP {
-			break
-		}
-	}
-	if !peek_token(litem, 0, TOKEN_TYPE_RP) {
-		return nil, fmt.Errorf("Error: invalid def eum syntax missing parenthesis")
-	}
-	litem = litem.advance(1)
-	if !peek_token(litem, 0, TOKEN_TYPE_SC) {
-		return nil, fmt.Errorf("Error: invalid def eum syntax missing semi colon")
-	}
-	return litem, nil
-}
-
-func parse_def(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	litem = litem.advance(1)
-	if litem.val.ttype == TOKEN_TYPE_LP {
-		return parse_def_enum(litem, b)
-	}
-	if litem == nil || litem.val.ttype != TOKEN_TYPE_IDN {
-		return nil, fmt.Errorf("Error: invalid defintion syntax: missing identifier")
-	}
-	idn := litem.val.val
-	litem = litem.advance(1)
-	switch litem.val.ttype {
-	case TOKEN_TYPE_LP:
-		return parse_def_fn(idn, litem, b)
-	case TOKEN_TYPE_LB:
-		return parse_def_struct(idn, litem, b)
-	default:
-		return parse_def_var(idn, litem, b)
-	}
-}
-
-func parse_ret(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	var err error
-	if litem.advance(1) == nil {
-		return nil, fmt.Errorf("Error: invalid syntax for ret")
-	}
-	litem, err = parse_expr(litem.advance(1))
-	if err != nil {
-		return nil, err
-	}
-	stmtret := &StmtRet{currentExpr}
-	b.Stmts = append(b.Stmts, stmtret)
-	return litem, err
-}
-
-type StmtAssignStruct struct {
-	idn string
-	typeIdn string
-	properties map[string]*AstNode
-}
-
-func (s *StmtAssignStruct) Type() int {
-	return STMT_ASSIGN_STRUCT
-}
-
-func parse_assign_struct(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	var err error
-	idn := litem.val.val
-	litem = litem.advance(2)
-	typeIdn := litem.val.val
-	stmt := &StmtAssignStruct{idn, typeIdn, map[string]*AstNode{}}
-	litem = litem.advance(2)
-	for litem != nil {
-		if litem.val.ttype != TOKEN_TYPE_IDN || !peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
-			return nil, fmt.Errorf("Error: invalid struct assign syntax: invalid identifier")
-		}
-		pidn := litem.val.val
-		litem = litem.advance(2)
-		exit := false
-		currentExpr = nil
-		for litem != nil {
-			token := litem.val
-			switch token.ttype {
-			case TOKEN_TYPE_COMMA:
-				fallthrough
-			case TOKEN_TYPE_RB:
-				stmt.properties[pidn] = currentExpr
-				exit = true
-			case TOKEN_TYPE_LSB:
-				litem, err = parse_array(litem)
-				if err != nil {
-					return nil, err
-				}
-			case TOKEN_TYPE_IDN:
-				litem, err = parse_idn(litem)
-				if err != nil {
-					return nil, err
-				}
-			default:
-				if err = parse_ast_expr(currentExpr, token); err != nil {
-					return nil, err
-				}
-			}
-			if exit { break }
-			litem = litem.advance(1)
-		}
-		if litem.val.ttype == TOKEN_TYPE_RB {
-			break
-		}
-		litem = litem.advance(1)
-	}
-	if litem.val.ttype != TOKEN_TYPE_RB {
-		return nil, fmt.Errorf("Error: invalid struct assign syntax")
-	}
-	litem = litem.advance(1)
-	b.Stmts = append(b.Stmts, stmt)
-	return litem, nil
-}
-
-func parse_lexpr(litem *ListItem[*Token], b *Block) (*ListItem[*Token], bool, error) {
-	var err error
-	var indexexpr *AstNode
-	isarrayitem := false
-	idn := litem.val.val
-	if peek_token(litem, 1, TOKEN_TYPE_LSB) {
-		litem = litem.advance(2)
-		exit := false
-		currentExpr = nil
-		for litem != nil {
-			token := litem.val
-			switch token.ttype {
-			case TOKEN_TYPE_RSB:
-				exit = true
-			case TOKEN_TYPE_IDN:
-				litem, err = parse_idn(litem)
-				if err != nil {
-					return nil, false, err
-				}
-			default:
-				if err = parse_ast_expr(currentExpr, token); err != nil {
-					return nil, false, err
-				}
-			}
-			if exit { break }
-			litem = litem.advance(1)
-		}
-		if litem == nil || litem.val.ttype != TOKEN_TYPE_RSB {
-			return nil, false, fmt.Errorf("Error: invalid array index syntax: missing ']'")
-		}
-		indexexpr = currentExpr
-		isarrayitem = true
-	}
-	if peek_token(litem, 1, TOKEN_TYPE_ASSIGN) {
-		if peek_token(litem, 2, TOKEN_TYPE_IDN) && peek_token(litem, 3, TOKEN_TYPE_LB) {
-			litem, err = parse_assign_struct(litem, b)
-			if err != nil {
-				return nil, false, err
-			}
-		} else {
-			litem, err = parse_expr(litem.advance(2))
-			if err != nil {
-				return nil, false, err
-			}
-			stmt := NewStmtAssign(idn, currentExpr)
-			if isarrayitem {
-				stmt.isarrayitem = isarrayitem
-				stmt.indexexpr = indexexpr
-			}
-			b.Stmts = append(b.Stmts, stmt)
-		}
-		return litem, true, nil
-	}
-	if peek_token(litem, 1, TOKEN_TYPE_DEFOP) {
-		idn := litem.val.val
-		litem, err = parse_expr(litem.advance(2))
-		if err != nil {
-			return nil, false, err
-		}
-		stmt := &StmtDefOp{idn, VAR_TYPE_AUTO, currentExpr, false, inloop}
-		b.Stmts = append(b.Stmts, stmt)
-		return litem, true, nil
-	}
-	return litem, false, nil
-}
-
-func parse_block(litem *ListItem[*Token], b *Block) (*ListItem[*Token], error) {
-	var err error
-	for litem != nil {
-		token := litem.val
-		switch token.ttype {
-		case TOKEN_TYPE_RB:
-			return litem, nil
-		case TOKEN_TYPE_IF:
-			litem, err = parse_if(litem, b)
-			if err != nil {
-				return nil, err
-			}
-			break
-		case TOKEN_TYPE_WHILE:
-			litem, err = parse_while(litem, b)
-			if err != nil {
-				return  nil, err
-			}
-			break
-		case TOKEN_TYPE_SWITCH:
-			litem, err = parse_switch(litem, b)
-			if err != nil {
-				return nil, err
-			}
-		case TOKEN_TYPE_DEF:
-			litem, err = parse_def(litem, b)
-			if err != nil {
-				return nil, err
-			}
-		case TOKEN_TYPE_RET:
-			litem, err = parse_ret(litem, b)
-			if err != nil {
-				return nil, err
-			}
-		case TOKEN_TYPE_IDN:
-			var brk bool
-			litem, brk, err = parse_lexpr(litem, b)
-			if brk {
-				break
-			}
-			fallthrough
-		default:
-			litem, err = parse_expr(litem)
-			if err != nil {
-				return nil, err
-			}
-			b.Stmts = append(b.Stmts, currentExpr)
-			break
-		}
-		if litem == nil {
-			break
-		}
-		litem = litem.advance(1)
-	}
-	return litem, nil
-}
-
-var global *Block
-func parse(litem *ListItem[*Token]) (*Block, error) {
-	global = NewBlock()
-	global.Types = map[string]*DeclStruct{}
-	_, err := parse_block(litem, global)
-	if err != nil {
-		return nil, err
-	}
-	return global, nil
 }
