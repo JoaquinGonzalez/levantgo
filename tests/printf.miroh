@@ -1,0 +1,30 @@
+def printf(str: string, n: int): string {
+	def c: byte;
+	def i: int;
+	def buffi: int;
+	def len: int;
+	def tmp: string;
+	def buff: byte[1024];
+
+	i = 0;
+	buffi = 0;
+	len = strlen(str);
+	while i < len {
+		c = str[i];
+		if c == '%' {
+			i = i + 1;
+			if i >= len {
+				ret nil;
+			}
+			if str[i] == 'i' {
+				tmp = itoa(n);
+				buff[buffi:] @= tmp;
+				delete tmp;
+			} else {
+				ret nil
+			}
+		} else {
+			i = i + 1;
+		}
+	}
+}

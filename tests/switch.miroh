@@ -1,0 +1,24 @@
+def main(): int {
+	def i: int;
+
+	i = 3;
+	switch i {
+		case 2 {
+			print("a\n");
+		}
+		case 3 {
+			print("b\n");
+		}
+		case 4 {
+			print("c\n");
+		}
+		case 5 {
+			print("d\n");
+		}
+		default {
+			print("none\n");
+		}
+	}
+	print("end\n");
+	ret 0;
+}

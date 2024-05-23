@@ -1,0 +1,39 @@
+def itoa(n: int): string {
+	def str: byte[64]{};
+	def _n: int;
+	def r: int;
+	def stri: int;
+	def c: byte;
+	def m: int;
+	
+	stri = 61;
+	_n = n;
+	while _n > 0 {
+		r = mod(_n, 10);
+		if r == 0 {
+			r = 1;
+		}
+		str[stri] = r + 48;
+		stri = stri - 1;
+		_n = _n / 10;
+	}
+	str[63] = 0;
+	str[62] = 10;
+	ret str + stri + 1;
+}
+
+def main(): int {
+	def numbers: int[3];
+	def i: int;
+	def sum: int;
+
+	numbers = [10, 2, 4];
+	i = 0;
+	sum = 0;
+	while i < 3 {
+		sum = sum + numbers[i];
+		i = i + 1;
+	}
+	printf("%i\n", itoa(sum));
+	ret 0;
+}
