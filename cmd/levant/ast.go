@@ -54,6 +54,16 @@ var precedence map[int]int = map[int]int{
 	TOKEN_TYPE_ASSIGN:    7,
 }
 
+type Itr struct {
+	op int
+	addr1 *AddrVal
+	addr2 *AddrVal
+}
+
+type Prog struct {
+	itrq []*Itr // instruction queue
+}
+
 type Stmt interface {
 	Type() int
 }
@@ -252,6 +262,7 @@ func (s *StmtAssignStruct) Type() int {
 type FnCallback func(params []interface{}, b *Block) (interface{}, error)
 
 type Block struct {
+	Prog
 	Decls map[string]Decl
 	Stmts []Stmt
 	Types map[string]*DeclStruct
